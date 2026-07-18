@@ -21,6 +21,7 @@ import 'dart:typed_data';
 import 'package:mlx/mlx.dart';
 
 import '../../core/generation.dart';
+import '../stt_model.dart';
 import 'nemo_alignment.dart';
 import 'nemo_decoding.dart';
 import 'nemo_layers.dart';
@@ -45,7 +46,7 @@ class EncodeResult {
 
 /// A Parakeet-TDT model: log-mel preprocess → Conformer encoder → RNN-T predict
 /// + joint networks. Construct via [fromDirectory].
-class ParakeetTdtModel extends Module {
+class ParakeetTdtModel extends Module implements SttModel {
   ParakeetTdtModel._(ParakeetTdtConfig config, this.computeDtype)
       : preprocessConfig = config.preprocessor,
         encoderConfig = config.encoder,
@@ -95,6 +96,10 @@ class ParakeetTdtModel extends Module {
   ConformerEncoder get encoder => childOf('encoder')! as ConformerEncoder;
   PredictNetwork get predictNetwork => childOf('decoder')! as PredictNetwork;
   JointNetwork get jointNetwork => childOf('joint')! as JointNetwork;
+
+  /// The front-end sample rate (Hz) [generate] expects (`SttModel`).
+  @override
+  int get sampleRate => preprocessConfig.sampleRate;
 
   /// Loads a TDT model from [dir] (`config.json` + one or more `*.safetensors`).
   ///
@@ -186,6 +191,7 @@ class ParakeetTdtModel extends Module {
   /// Transcribes mono 16 kHz [audio16k]: `encode → decodeTDTSerial → tokenizer →
   /// alignment → SttOutput`. Single whole-clip chunk (the Swift `chunkDuration
   /// <= 0` path); no streaming/long-form chunking. Disposes all intermediates.
+  @override
   SttOutput generate(Float32List audio16k) {
     final enc = encode(audio16k);
     // Mirror the Swift `eval(batchFeatures, lengths)` before the decode loop.

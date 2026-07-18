@@ -32,6 +32,17 @@ export 'src/core/dsp.dart'
 export 'src/core/audio_io.dart'
     show AudioData, loadAudio, resample, loadAudioMono16k;
 
+// Hugging Face snapshot downloader (core/hf_hub.dart).
+export 'src/core/hf_hub.dart'
+    show HubProgress, HubException, resolveOrDownloadModel, kDefaultHubHost;
+
+// Text comparison helpers for transcript parity (core/text_metrics.dart).
+export 'src/core/text_metrics.dart' show normalizeTranscript, wordErrorRate;
+
+// Public STT loader + model interface (stt/).
+export 'src/stt/stt.dart' show STT, kSupportedModelRepo;
+export 'src/stt/stt_model.dart' show SttModel;
+
 // Parakeet config parsing (stt/parakeet/parakeet_config.dart).
 export 'src/stt/parakeet/parakeet_config.dart'
     show
