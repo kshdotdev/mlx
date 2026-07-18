@@ -1,0 +1,9 @@
+name: mlx_audio_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - packages/mlx
+  - packages/mlx_audio

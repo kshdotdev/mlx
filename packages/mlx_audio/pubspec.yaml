@@ -1,0 +1,21 @@
+name: mlx_audio
+description: Audio models (Parakeet STT and beyond) built on the mlx package.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  mlx:
+    path: ../mlx
+  wav: ^1.4.0
+  http: ^1.2.0
+  path: ^1.9.0
+  args: ^2.5.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^6.0.0

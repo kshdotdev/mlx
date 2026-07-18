@@ -1,0 +1,21 @@
+# Reference material (untracked clone of mlx-audio-swift)
+references/
+
+# Native build artifacts (produced by tools/build_mlx_c.sh)
+packages/mlx/native/lib/
+
+# Build caches
+.cache/
+.npm-cache/
+.superpowers/
+
+# Dart
+.dart_tool/
+pubspec.lock
+build/
+
+# Native libraries
+*.dylib
+
+# macOS
+.DS_Store
