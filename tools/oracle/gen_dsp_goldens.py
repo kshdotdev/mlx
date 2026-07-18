@@ -222,13 +222,32 @@ def main():
     assert data.dtype == np.int16
     ft = (data[:32000].astype(np.float32)) / 32768.0
     ft_mel = A.get_logmel(mx.array(ft), args)
+    # rtol=0 (actual residual ~2e-4): tighten to a pure absolute bound.
     save_case(
         "logmel_falseturn2s",
         {"in_0": mx.array(ft), "out_0": ft_mel},
         "logMelSpectrogram",
         logmel_params,
         1e-3,
+        0.0,
+    )
+
+    # (a2) NON-hop-aligned length (32088 samples). Exercises the STFT last-frame
+    # boundary: padded=32600, oracle frame count t=(32600-400+160)//160=202, and
+    # the last frame's 512-sample read runs 72 samples past the padded buffer.
+    # parakeet-mlx's mx.as_strided over-reads DETERMINISTICALLY AS ZEROS here
+    # (verified: safe zero-padding reproduces get_logmel incl. the last frame to
+    # ~7e-5), so the Dart port zero-pads to fit and matches on count AND values.
+    ftu = (data[:32088].astype(np.float32)) / 32768.0
+    ftu_mel = A.get_logmel(mx.array(ftu), args)
+    assert ftu_mel.shape[1] == 202, f"expected 202 frames, got {ftu_mel.shape[1]}"
+    save_case(
+        "logmel_falseturn_unaligned",
+        {"in_0": mx.array(ftu), "out_0": ftu_mel},
+        "logMelSpectrogram",
+        logmel_params,
         1e-3,
+        0.0,
     )
 
     # (b) seeded synthetic signal.
@@ -239,7 +258,7 @@ def main():
         "logMelSpectrogram",
         logmel_params,
         1e-3,
-        1e-3,
+        0.0,
     )
 
     # ---------------------------------------------------------------- provenance

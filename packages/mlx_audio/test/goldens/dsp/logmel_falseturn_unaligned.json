@@ -1,0 +1,29 @@
+{
+  "atol": 0.001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "logMelSpectrogram",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "dither": 0.0,
+    "features": 128,
+    "hopLength": 160,
+    "logGuard": 1e-05,
+    "magPower": 2.0,
+    "nFft": 512,
+    "normalize": "per_feature",
+    "padMode": "reflect",
+    "padTo": 0,
+    "padValue": 0.0,
+    "preemph": 0.97,
+    "sampleRate": 16000,
+    "winLength": 400,
+    "window": "hann",
+    "windowSize": 0.025,
+    "windowStride": 0.01
+  },
+  "rtol": 0.0
+}

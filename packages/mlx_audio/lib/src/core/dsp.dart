@@ -57,6 +57,16 @@ enum PadMode {
   constant,
 }
 
+/// How [logMelSpectrogram] turns the complex STFT into a magnitude/power.
+enum MagnitudeMode {
+  /// `(|Re| + |Im|)^magPower` — parakeet-mlx 0.5.2 `get_logmel` (the oracle).
+  absSum,
+
+  /// `(sqrt(Re^2 + Im^2))^magPower` — true magnitude/power; with `magPower == 2`
+  /// this is `Re^2 + Im^2`, matching `ParakeetAudio.swift`.
+  powerSpectrum,
+}
+
 Float32List _windowValues(int size, num Function(int n, double denom) f,
     {required bool periodic}) {
   if (size <= 0) return Float32List(0);
@@ -252,28 +262,42 @@ MlxArray _reverse0(MlxArray a) {
   }
 
   final paddedLen = x.shape[0];
-  final t = (paddedLen - winLen + hopLength) ~/ hopLength;
+  // Frame count matches parakeet-mlx's stft exactly (uses winLen, not nFft).
+  var t = (paddedLen - winLen + hopLength) ~/ hopLength;
+  if (t < 1) t = 1;
+  // Each frame reads nFft samples via asStrided, so the last frame needs the
+  // buffer to reach `(t-1)*hop + nFft`. The oracle over-reads past its buffer
+  // here (see logMelSpectrogram note); MLX happens to satisfy it because, with a
+  // right-padded window, the over-read (<= nFft - winLen samples) lands in the
+  // window's zero tail. We zero-pad to make the read in-bounds — same values,
+  // no out-of-bounds access.
+  final needed = (t - 1) * hopLength + nFft;
+  if (paddedLen < needed) {
+    x = concatenated([x, zeros([needed - paddedLen])]);
+  }
   final frames = x.asStrided([t, nFft], [hopLength, 1]);
   final windowed = multiply(frames, win);
   final spec = rfft(windowed, axis: 1);
   return (real: real(spec), imag: imag(spec));
 }
 
-/// Builds the periodic analysis window used by the log-mel pipeline (matches
-/// parakeet-mlx `get_logmel`, which uses `np.<window>(size+1)[:-1]`).
-MlxArray _melWindow(String name, int winLength) {
+/// Builds the analysis window used by the log-mel pipeline. With
+/// [periodic] true (default in [logMelSpectrogram]) this matches parakeet-mlx
+/// `get_logmel` (`np.<window>(size+1)[:-1]`); with false it is the symmetric
+/// `ParakeetAudio.swift` form.
+MlxArray _melWindow(String name, int winLength, {required bool periodic}) {
   switch (name.toLowerCase()) {
     case 'hann':
     case 'hanning':
-      return hanningWindow(winLength, periodic: true);
+      return hanningWindow(winLength, periodic: periodic);
     case 'hamming':
-      return hammingWindow(winLength);
+      return hammingWindow(winLength, periodic: periodic);
     case 'blackman':
-      return blackmanWindow(winLength, periodic: true);
+      return blackmanWindow(winLength, periodic: periodic);
     case 'bartlett':
-      return bartlettWindow(winLength, periodic: true);
+      return bartlettWindow(winLength, periodic: periodic);
     default:
-      return hanningWindow(winLength, periodic: true);
+      return hanningWindow(winLength, periodic: periodic);
   }
 }
 
@@ -284,9 +308,12 @@ MlxArray _melWindow(String name, int winLength) {
 /// mel filterbank → `log(x + logGuard)` → per-feature (over time) normalization
 /// with ddof=0 and a `+1e-5` std floor. Returns shape `[1, T, nMels]`.
 ///
-/// Phase 5's `ParakeetAudio` will call this with the model config values. See
-/// the library doc comment for how this deliberately differs from
-/// `ParakeetAudio.logMelSpectrogram` (goldens follow the oracle).
+/// Phase 5's `ParakeetAudio` will call this with the model config values. The
+/// defaults reproduce the oracle; the knobs let Phase 5 express the
+/// `ParakeetAudio.swift` variant by parameters alone (all six documented
+/// divergences are parameterized): [magnitudeMode] (`absSum` vs `powerSpectrum`),
+/// [windowPeriodic] (periodic vs symmetric window), [centerWindow] (right-pad vs
+/// zero-centered pad to [nFft]), [ddof] (0 vs 1), plus [padMode] and [logGuard].
 MlxArray logMelSpectrogram(
   MlxArray audio, {
   required int sampleRate,
@@ -304,6 +331,10 @@ MlxArray logMelSpectrogram(
   int padTo = 0,
   double padValue = 0.0,
   PadMode padMode = PadMode.reflect,
+  MagnitudeMode magnitudeMode = MagnitudeMode.absSum,
+  bool windowPeriodic = true,
+  bool centerWindow = false,
+  int ddof = 0,
 }) {
   var x = audio;
 
@@ -323,19 +354,34 @@ MlxArray logMelSpectrogram(
     x = concatenated([first, rest]);
   }
 
-  final win = _melWindow(window, winLength);
+  var win = _melWindow(window, winLength, periodic: windowPeriodic);
+  var stftWinLength = winLength;
+  if (centerWindow && winLength < nFft) {
+    // Zero-centered pad to nFft (ParakeetAudio.swift makeWindow), then let stft
+    // treat the window as full-length so it neither re-pads nor re-frames.
+    final left = (nFft - winLength) ~/ 2;
+    final right = nFft - winLength - left;
+    win = concatenated([zeros([left]), win, zeros([right])]);
+    stftWinLength = nFft;
+  }
   final spec = stft(x,
       nFft: nFft,
       hopLength: hopLength,
-      winLength: winLength,
+      winLength: stftWinLength,
       window: win,
       padMode: padMode);
 
-  // Oracle magnitude: (|Re| + |Im|)^magPower  (NOT Re^2 + Im^2).
-  var mag = add(abs(spec.real), abs(spec.imag));
-  if (magPower != 1.0) {
-    mag = power(mag, MlxArray.scalar(magPower));
+  // Magnitude: absSum = (|Re| + |Im|)^magPower (oracle); powerSpectrum =
+  // (sqrt(Re^2 + Im^2))^magPower (== Re^2 + Im^2 at magPower 2, the Swift form).
+  final MlxArray magBase;
+  switch (magnitudeMode) {
+    case MagnitudeMode.absSum:
+      magBase = add(abs(spec.real), abs(spec.imag));
+    case MagnitudeMode.powerSpectrum:
+      magBase = sqrt(add(square(spec.real), square(spec.imag)));
   }
+  final mag =
+      magPower == 1.0 ? magBase : power(magBase, MlxArray.scalar(magPower));
 
   final filters = melFilters(
     sampleRate: sampleRate,
@@ -354,12 +400,12 @@ MlxArray logMelSpectrogram(
   final MlxArray normalized;
   if (normalize == 'per_feature') {
     final mean0 = mean(mel, axes: [0], keepDims: true);
-    final std0 = std(mel, axes: [0], keepDims: true);
+    final std0 = std(mel, axes: [0], keepDims: true, ddof: ddof);
     normalized =
         divide(subtract(mel, mean0), add(std0, MlxArray.scalar(1e-5)));
   } else {
     final meanAll = mean(mel);
-    final stdAll = std(mel);
+    final stdAll = std(mel, ddof: ddof);
     normalized =
         divide(subtract(mel, meanAll), add(stdAll, MlxArray.scalar(1e-5)));
   }

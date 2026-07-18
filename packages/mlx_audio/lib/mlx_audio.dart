@@ -19,6 +19,7 @@ export 'src/core/dsp.dart'
         MelScale,
         MelNorm,
         PadMode,
+        MagnitudeMode,
         hanningWindow,
         hammingWindow,
         blackmanWindow,

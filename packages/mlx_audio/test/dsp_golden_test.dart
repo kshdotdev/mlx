@@ -69,7 +69,11 @@ void main() {
   });
 
   group('logMelSpectrogram == parakeet_mlx get_logmel (L2 parity)', () {
-    for (final name in ['logmel_falseturn2s', 'logmel_synth']) {
+    for (final name in [
+      'logmel_falseturn2s',
+      'logmel_falseturn_unaligned',
+      'logmel_synth',
+    ]) {
       test(name, () {
         final g = GoldenCase.load(name);
         final mel = logMelSpectrogram(

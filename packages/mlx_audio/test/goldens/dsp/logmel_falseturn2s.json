@@ -25,5 +25,5 @@
     "windowSize": 0.025,
     "windowStride": 0.01
   },
-  "rtol": 0.001
+  "rtol": 0.0
 }
