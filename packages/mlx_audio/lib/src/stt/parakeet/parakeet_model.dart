@@ -20,10 +20,14 @@ import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
 
+import '../../core/generation.dart';
+import 'nemo_alignment.dart';
+import 'nemo_decoding.dart';
 import 'nemo_layers.dart';
 import 'parakeet_audio.dart';
 import 'parakeet_conformer.dart';
 import 'parakeet_config.dart';
+import 'parakeet_tokenizer.dart';
 
 /// The output of [ParakeetTdtModel.encode]: encoder features `[1, T', D]` and
 /// the (subsampled) valid length `[1]` (int32). Call [dispose] when done.
@@ -162,6 +166,178 @@ class ParakeetTdtModel extends Module {
     melCast.dispose();
     return EncodeResult(encoded, length);
   }
+
+  /// Default generation parameters, mirroring `ParakeetModel.defaultGenerationParameters`
+  /// (ParakeetModel.swift:58). Only [SttGenerateParameters.language] is consulted
+  /// by the single whole-clip [generate]; the chunking/sampling fields are wired
+  /// for parity with the Swift and future phases.
+  SttGenerateParameters get defaultGenerationParameters =>
+      const SttGenerateParameters(
+        maxTokens: 8192,
+        temperature: 0.0,
+        topP: 0.95,
+        topK: 0,
+        verbose: false,
+        language: 'en',
+        chunkDuration: 1200.0,
+        minChunkDuration: 1.0,
+      );
+
+  /// Transcribes mono 16 kHz [audio16k]: `encode → decodeTDTSerial → tokenizer →
+  /// alignment → SttOutput`. Single whole-clip chunk (the Swift `chunkDuration
+  /// <= 0` path); no streaming/long-form chunking. Disposes all intermediates.
+  SttOutput generate(Float32List audio16k) {
+    final enc = encode(audio16k);
+    // Mirror the Swift `eval(batchFeatures, lengths)` before the decode loop.
+    eval(<MlxArray>[enc.encoded, enc.length]);
+    final maxLength = enc.length.itemInt();
+
+    final hypothesis = decodeTDTSerial(enc.encoded, maxLength);
+    enc.dispose();
+
+    final sentences = NemoAlignment.tokensToSentences(hypothesis);
+    final result = NemoAlignment.sentencesToResult(sentences);
+
+    final segments = <TranscriptionSegment>[
+      for (final s in result.sentences)
+        TranscriptionSegment(
+          start: s.start,
+          end: s.end,
+          text: s.text,
+          tokens: <AlignedToken>[
+            for (final tk in s.tokens)
+              AlignedToken(
+                id: tk.id,
+                text: tk.text,
+                start: tk.start,
+                end: tk.end,
+              ),
+          ],
+        ),
+    ];
+
+    return SttOutput(
+      text: result.text,
+      segments: segments,
+      language: defaultGenerationParameters.language,
+    );
+  }
+
+  /// Greedy TDT decode over the whole clip. Port of
+  /// `ParakeetModel.decodeTDTSerial` (ParakeetModel.swift:389, B=1).
+  ///
+  /// Per encoder frame `t`: embed [lastToken] (blank-init) → [PredictNetwork.step]
+  /// → [JointNetwork] on frame `t` → argmax-split the joint output at the blank
+  /// boundary into (token, decisionIndex) → [tdtStep]. On a non-blank token,
+  /// commits the token and the new LSTM state and appends a [NemoAlignedToken]
+  /// (unless it is a special piece). Time advances by `durations[decisionIndex]`
+  /// (with the zero-duration + `maxSymbols` anti-stuck rule inside [tdtStep]).
+  ///
+  /// Eval cadence mirrors the Swift: the decision indices and the proposed
+  /// hidden/cell are evaluated once per step (ParakeetModel.swift:424). Dispose
+  /// discipline follows parakeet_conformer.dart — every per-step intermediate is
+  /// released, and a superseded LSTM state is disposed the moment it is replaced.
+  List<NemoAlignedToken> decodeTDTSerial(MlxArray encoded, int maxLength) {
+    final blank = blankTokenId;
+    final numClasses = jointNetwork.numClasses;
+
+    var lastToken = blank;
+    final hypothesis = <NemoAlignedToken>[];
+
+    var t = 0;
+    var newSymbols = 0;
+
+    var (hidden, cell) = predictNetwork.zeroState(1);
+    if (computeDtype != DType.float32) {
+      final h = hidden.astype(computeDtype);
+      hidden.dispose();
+      hidden = h;
+      final c = cell.astype(computeDtype);
+      cell.dispose();
+      cell = c;
+    }
+    var currentToken =
+        MlxArray.fromInt32(Int32List.fromList(<int>[lastToken]), <int>[1, 1]);
+
+    while (t < maxLength) {
+      final frame = encoded.sliceAxis(1, begin: t, end: t + 1); // [1, 1, D]
+      final (pred, (hNew, cNew)) =
+          predictNetwork.step(currentToken, hidden, cell, blankId: blank);
+      final logits = jointNetwork(frame, pred); // [1, 1, 1, numClasses]
+      frame.dispose();
+      pred.dispose();
+
+      final flat = logits.reshaped(<int>[numClasses]);
+      logits.dispose();
+      final tokenLogits = flat.sliceAxis(0, begin: 0, end: blank + 1);
+      final durationLogits = flat.sliceAxis(0, begin: blank + 1);
+      flat.dispose();
+      final tokenArg = argMax(tokenLogits).astype(DType.int32);
+      final durArg = argMax(durationLogits).astype(DType.int32);
+      tokenLogits.dispose();
+      durationLogits.dispose();
+
+      // Eval the step's decisions + proposed state together (Swift cadence).
+      eval(<MlxArray>[tokenArg, durArg, hNew, cNew]);
+      final token = tokenArg.itemInt();
+      final decisionIndex = durArg.itemInt();
+      tokenArg.dispose();
+      durArg.dispose();
+
+      final step = tdtStep(
+        predictedToken: token,
+        blankToken: blank,
+        decisionIndex: decisionIndex,
+        durations: durations,
+        time: t,
+        newSymbols: newSymbols,
+        maxSymbols: maxSymbols,
+      );
+
+      if (token != blank) {
+        lastToken = token;
+        // Adopt the proposed state; release the superseded one.
+        hidden.dispose();
+        cell.dispose();
+        hidden = hNew;
+        cell = cNew;
+        currentToken.dispose();
+        currentToken = MlxArray.fromInt32(
+            Int32List.fromList(<int>[lastToken]), <int>[1, 1]);
+
+        if (!ParakeetTokenizer.isSpecialToken(token, vocabulary)) {
+          hypothesis.add(NemoAlignedToken(
+            id: token,
+            text: ParakeetTokenizer.decode(<int>[token], vocabulary),
+            start: _frameTimeSeconds(t),
+            duration: _frameTimeSeconds(step.jump),
+          ));
+        }
+      } else {
+        // Blank: the proposed state is discarded; keep the prior state.
+        hNew.dispose();
+        cNew.dispose();
+      }
+
+      t = step.nextTime;
+      newSymbols = step.nextNewSymbols;
+    }
+
+    hidden.dispose();
+    cell.dispose();
+    currentToken.dispose();
+    return hypothesis;
+  }
+
+  /// Seconds at encoder-frame index [frameIndex]:
+  /// `frameIndex · subsamplingFactor · hopLength / sampleRate`
+  /// (`ParakeetModel.frameTimeSeconds`, ParakeetModel.swift:811). Frame duration
+  /// is derived from config, not hard-coded.
+  double _frameTimeSeconds(int frameIndex) =>
+      frameIndex *
+      encoderConfig.subsamplingFactor *
+      preprocessConfig.hopLength /
+      preprocessConfig.sampleRate;
 
   static bool _isFloat(DType d) =>
       d == DType.float16 ||

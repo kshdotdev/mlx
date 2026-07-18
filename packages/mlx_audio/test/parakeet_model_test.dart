@@ -166,5 +166,68 @@ void main() {
       expect(model.jointNetwork.numClasses, 1024 + 1 + 5);
       expect(model.predictNetwork.numLayers, 2);
     }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 10)));
+
+    // First real transcription of the port: generate() on a real 16 kHz clip
+    // with the real 0.6B TDT checkpoint. Prints the transcript + wall-clock.
+    test('generate() transcribes false-turn.wav (real 0.6B TDT)', () async {
+      const repo = 'mlx-community/parakeet-tdt-0.6b-v2';
+      const url =
+          'https://huggingface.co/$repo/resolve/main/model.safetensors';
+      final cacheDir = Directory('.cache/models/parakeet-tdt-0.6b-v2');
+      cacheDir.createSync(recursive: true);
+
+      final weightsFile = File('${cacheDir.path}/model.safetensors');
+      if (!weightsFile.existsSync()) {
+        final res = await Process.run(
+          'curl',
+          <String>['-fSL', '-o', weightsFile.path, url],
+        );
+        expect(res.exitCode, 0, reason: 'download failed: ${res.stderr}');
+      }
+      File(fixturePath('parakeet_tdt_0_6b_v2_config.json'))
+          .copySync('${cacheDir.path}/config.json');
+
+      final loadWatch = Stopwatch()..start();
+      final model = await ParakeetTdtModel.fromDirectory(cacheDir);
+      loadWatch.stop();
+
+      final audio = await loadAudioMono16k(fixturePath('false-turn.wav'));
+
+      final genWatch = Stopwatch()..start();
+      final output = model.generate(audio);
+      genWatch.stop();
+
+      final durationSeconds = audio.length / 16000.0;
+      // ignore: avoid_print
+      print('--- Parakeet-TDT 0.6B real-model smoke ---');
+      // ignore: avoid_print
+      print('audio: ${durationSeconds.toStringAsFixed(2)} s | '
+          'load: ${loadWatch.elapsedMilliseconds} ms | '
+          'generate: ${genWatch.elapsedMilliseconds} ms');
+      // ignore: avoid_print
+      print('transcript: ${output.text}');
+      // ignore: avoid_print
+      print('segments: ${output.segments?.length}');
+
+      // Non-empty, all-ASCII, >= 5 words.
+      expect(output.text.trim(), isNotEmpty);
+      expect(output.text.codeUnits.every((int c) => c < 128), isTrue,
+          reason: 'transcript should be all-ASCII English');
+      final words =
+          output.text.trim().split(RegExp(r'\s+')).where((String w) => w.isNotEmpty);
+      expect(words.length, greaterThanOrEqualTo(5),
+          reason: 'expected >= 5 words, got: ${output.text}');
+
+      // Segments monotonic in time (start <= end; non-decreasing starts).
+      final segments = output.segments!;
+      expect(segments, isNotEmpty);
+      var prevStart = double.negativeInfinity;
+      for (final seg in segments) {
+        expect(seg.start, lessThanOrEqualTo(seg.end));
+        expect(seg.start, greaterThanOrEqualTo(prevStart),
+            reason: 'segment starts must be non-decreasing');
+        prevStart = seg.start;
+      }
+    }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 10)));
   });
 }
