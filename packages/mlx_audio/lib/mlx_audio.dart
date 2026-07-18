@@ -60,6 +60,10 @@ export 'src/stt/parakeet/parakeet_conformer.dart'
         ConformerSubsampling,
         ConformerEncoder;
 export 'src/stt/parakeet/parakeet_audio.dart' show parakeetLogMel;
+export 'src/stt/parakeet/nemo_layers.dart'
+    show StackedLstm, RnntPrediction, PredictNetwork, JointNetwork;
+export 'src/stt/parakeet/parakeet_model.dart'
+    show ParakeetTdtModel, EncodeResult;
 
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
