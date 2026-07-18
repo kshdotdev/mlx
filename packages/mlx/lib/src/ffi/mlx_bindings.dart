@@ -7303,24 +7303,6 @@ final class mlx_string_ extends ffi.Struct {
 
 typedef mlx_string = mlx_string_;
 
-/// [XSI] The type idtype_t shall be defined as an enumeration type whose
-/// possible values shall include at least P_ALL, P_PID, and P_PGID.
-enum idtype_t {
-  P_ALL(0),
-  P_PID(1),
-  P_PGID(2);
-
-  final int value;
-  const idtype_t(this.value);
-
-  static idtype_t fromValue(int value) => switch (value) {
-    0 => P_ALL,
-    1 => P_PID,
-    2 => P_PGID,
-    _ => throw ArgumentError('Unknown value for idtype_t: $value'),
-  };
-}
-
 /// A N-dimensional array object.
 final class mlx_array_ extends ffi.Struct {
   external ffi.Pointer<ffi.Void> ctx;

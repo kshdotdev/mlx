@@ -26,6 +26,11 @@ void mlxc_box_free(void* p) {
 // which is unacceptable for a library. Install a handler that copies the last
 // message into a static buffer; the Dart layer reads it via
 // mlxc_shim_last_error() and raises a Dart exception instead.
+//
+// NOTE: this buffer is process-global and unsynchronized. That is safe for the
+// current single-isolate design (one thread drives mlx-c and reads the error
+// immediately after a failed call). Revisit (thread-local storage or a lock) if
+// mlx-c calls ever span multiple isolates/threads.
 static char mlxc_shim_error_buf[4096];
 
 static void mlxc_shim_error_handler(const char* msg, void* data) {

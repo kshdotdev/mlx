@@ -145,10 +145,15 @@ unions:
     - '.*'
 
 # mlx_dtype / mlx_device_type are used as function parameters, so ffigen emits
-# them as real Dart enums (with `.value` / `.fromValue`) regardless of filters.
-# On macOS/arm64 a C enum is a 32-bit int, so the mapping is exact; silence the
-# implementation-defined-size warning. Our public DType (lib/src/core/dtype.dart)
-# still owns the mapping and converts via `mlx_dtype_.fromValue(...)`.
+# them as real Dart enums (with `.value` / `.fromValue`). Keep those but drop
+# system enums (e.g. idtype_t from <sys/wait.h>) with the same negative-lookahead
+# used for structs/typedefs. On macOS/arm64 a C enum is a 32-bit int, so the
+# mapping is exact; silence the implementation-defined-size warning. Our public
+# DType (lib/src/core/dtype.dart) owns the mapping via `mlx_dtype_.fromValue(...)`.
+enums:
+  exclude:
+    - '^(?!mlx).*'
+
 silence-enum-warning: true
 
 typedefs:

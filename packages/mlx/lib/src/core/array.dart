@@ -53,9 +53,10 @@ final class MlxArray implements Finalizable {
   /// Creates a 0-D scalar array. Defaults to float32; other dtypes are reached
   /// via [astype].
   factory MlxArray.scalar(num value, [DType dtype = DType.float32]) {
+    // Attach the finalizer before populating the box (see [_result]).
     final box = b.mlxc_box_new();
-    box.ref = b.mlx_array_new_float32(value.toDouble());
     final base = MlxArray._(box);
+    box.ref = b.mlx_array_new_float32(value.toDouble());
     if (dtype == DType.float32) return base;
     final cast = base.astype(dtype);
     base.dispose();
@@ -79,7 +80,9 @@ final class MlxArray implements Finalizable {
     for (var i = 0; i < dim; i++) {
       shapePtr[i] = shape[i];
     }
+    // Attach the finalizer before populating the box (see [_result]).
     final box = b.mlxc_box_new();
+    final result = MlxArray._(box);
     // mlx_array_new_data copies `data`, so the arena buffer can be freed after.
     box.ref = b.mlx_array_new_data(
       data,
@@ -87,7 +90,7 @@ final class MlxArray implements Finalizable {
       dim,
       dtype.toNativeEnum(),
     );
-    return MlxArray._(box);
+    return result;
   }
 
   // --- Native access --------------------------------------------------------
@@ -124,15 +127,33 @@ final class MlxArray implements Finalizable {
 
   // --- Ops ------------------------------------------------------------------
 
+  /// Runs an mlx-c op that writes its result into a freshly boxed array.
+  ///
+  /// The wrapper (with its [NativeFinalizer] already attached) is constructed
+  /// BEFORE the checked call, so if [call] returns non-zero and [check] throws,
+  /// the half-built array is still a GC-reclaimable [MlxArray] — never a leaked
+  /// bare box. On failure the box keeps its null `ctx`, which `mlxc_box_free`
+  /// handles safely.
+  ///
+  /// Every op that produces a new array MUST go through this helper so the
+  /// exception-safe ordering is impossible to get wrong.
+  static MlxArray _result(
+    String op,
+    int Function(Pointer<mlx_array> res) call,
+  ) {
+    final box = b.mlxc_box_new();
+    final result = MlxArray._(box); // finalizer attached before the risky call
+    check(call(box), op);
+    return result;
+  }
+
   /// Casts to [dtype], returning a new array (the source is unchanged).
   MlxArray astype(DType dtype) {
     final src = native; // throws if disposed
-    final box = b.mlxc_box_new();
-    check(
-      b.mlx_astype(box, src, dtype.toNativeEnum(), defaultStream.native),
+    return _result(
       'astype',
+      (res) => b.mlx_astype(res, src, dtype.toNativeEnum(), defaultStream.native),
     );
-    return MlxArray._(box);
   }
 
   // --- Readback -------------------------------------------------------------
