@@ -1,0 +1,19 @@
+{
+  "generation_tokens" : 0,
+  "prompt_tokens" : 0,
+  "total_tokens" : 0,
+  "text" : "Je toujour crouque nestrange voleur joyux, man je rapidement saint gateau zexqui, pré du vieu fair.",
+  "generation_tps" : 0,
+  "total_time" : 0,
+  "segments" : [
+    {
+      "end" : 6.6399999999999997,
+      "duration" : 6.5599999999999996,
+      "start" : 0.080000000000000002,
+      "text" : " Je toujour crouque nestrange voleur joyux, man je rapidement saint gateau zexqui, pré du vieu fair."
+    }
+  ],
+  "prompt_tps" : 0,
+  "peak_memory_usage" : 0,
+  "language" : null
+}

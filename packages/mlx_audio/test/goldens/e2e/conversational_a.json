@@ -1,0 +1,25 @@
+{
+  "segments" : [
+    {
+      "end" : 9.5999999999999996,
+      "duration" : 9.5199999999999996,
+      "text" : " Coffee's story likely begins in Ethiopia, where legend tells of a goatherder named Caldi, who notices goats became energetic after eating red berries from a particular bush.",
+      "start" : 0.080000000000000002
+    },
+    {
+      "text" : " Curious, he tried them himself and felt invigorated.",
+      "start" : 9.5999999999999996,
+      "end" : 13.200000000000001,
+      "duration" : 3.6000000000000014
+    }
+  ],
+  "generation_tokens" : 0,
+  "total_time" : 0,
+  "prompt_tokens" : 0,
+  "text" : "Coffee's story likely begins in Ethiopia, where legend tells of a goatherder named Caldi, who notices goats became energetic after eating red berries from a particular bush. Curious, he tried them himself and felt invigorated.",
+  "prompt_tps" : 0,
+  "language" : null,
+  "generation_tps" : 0,
+  "peak_memory_usage" : 0,
+  "total_tokens" : 0
+}

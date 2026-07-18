@@ -1,0 +1,25 @@
+{
+  "total_tokens" : 0,
+  "segments" : [
+    {
+      "start" : 1.6000000000000001,
+      "end" : 4.6400000000000006,
+      "text" : " He wrote many books about these adventures, too.",
+      "duration" : 3.0400000000000005
+    },
+    {
+      "text" : " One of the books I read of his quite a few years ago now was The Maldives Mystery.",
+      "end" : 10,
+      "duration" : 4.4000000000000004,
+      "start" : 5.5999999999999996
+    }
+  ],
+  "language" : null,
+  "generation_tps" : 0,
+  "peak_memory_usage" : 0,
+  "generation_tokens" : 0,
+  "total_time" : 0,
+  "prompt_tokens" : 0,
+  "prompt_tps" : 0,
+  "text" : "He wrote many books about these adventures, too. One of the books I read of his quite a few years ago now was The Maldives Mystery."
+}

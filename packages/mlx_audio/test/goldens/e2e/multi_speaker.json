@@ -1,0 +1,91 @@
+{
+  "text" : "Hello? Hello. Oh, hello. I didn't know you were there. Neither did I. Okay, they I thought, you know, I heard a beep. This is Diane in New Jersey. And I'm Sheila in Texas, originally from Chicago. Oh, I'm originally from Chicago also. I'm in New Jersey now, though. Well, there isn't that much difference. At least, um, you know, they all call me a Yankee down here, so we're kind of. Oh, I don't hear that in New Jersey now.",
+  "generation_tps" : 0,
+  "peak_memory_usage" : 0,
+  "prompt_tokens" : 0,
+  "total_tokens" : 0,
+  "total_time" : 0,
+  "segments" : [
+    {
+      "end" : 7.6000000000000005,
+      "start" : 6.6399999999999997,
+      "text" : " Hello?",
+      "duration" : 0.96000000000000085
+    },
+    {
+      "text" : " Hello.",
+      "start" : 7.5999999999999996,
+      "duration" : 0.72000000000000064,
+      "end" : 8.3200000000000003
+    },
+    {
+      "end" : 8.9600000000000009,
+      "text" : " Oh, hello.",
+      "start" : 8.3200000000000003,
+      "duration" : 0.64000000000000057
+    },
+    {
+      "duration" : 1.1199999999999992,
+      "text" : " I didn't know you were there.",
+      "start" : 8.9600000000000009,
+      "end" : 10.08
+    },
+    {
+      "end" : 10.720000000000001,
+      "start" : 10.08,
+      "text" : " Neither did I.",
+      "duration" : 0.64000000000000057
+    },
+    {
+      "duration" : 1.6799999999999997,
+      "end" : 12.640000000000001,
+      "text" : " Okay, they I thought, you know, I heard a beep.",
+      "start" : 10.960000000000001
+    },
+    {
+      "text" : " This is Diane in New Jersey.",
+      "start" : 12.640000000000001,
+      "end" : 14.08,
+      "duration" : 1.4399999999999995
+    },
+    {
+      "duration" : 3.6799999999999997,
+      "start" : 14.48,
+      "text" : " And I'm Sheila in Texas, originally from Chicago.",
+      "end" : 18.16
+    },
+    {
+      "end" : 20.079999999999998,
+      "duration" : 1.9199999999999982,
+      "start" : 18.16,
+      "text" : " Oh, I'm originally from Chicago also."
+    },
+    {
+      "end" : 21.68,
+      "text" : " I'm in New Jersey now, though.",
+      "start" : 20.079999999999998,
+      "duration" : 1.6000000000000014
+    },
+    {
+      "duration" : 2.0799999999999983,
+      "start" : 22,
+      "end" : 24.079999999999998,
+      "text" : " Well, there isn't that much difference."
+    },
+    {
+      "duration" : 3.9200000000000017,
+      "start" : 24.079999999999998,
+      "end" : 28,
+      "text" : " At least, um, you know, they all call me a Yankee down here, so we're kind of."
+    },
+    {
+      "start" : 28.16,
+      "duration" : 1.8399999999999999,
+      "end" : 30,
+      "text" : " Oh, I don't hear that in New Jersey now."
+    }
+  ],
+  "language" : null,
+  "generation_tokens" : 0,
+  "prompt_tps" : 0
+}

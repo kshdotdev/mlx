@@ -1,0 +1,16 @@
+{
+  "description": "L4 end-to-end transcript goldens from the Swift reference CLI (mlx-audio-swift-stt, --format json).",
+  "model": "mlx-community/parakeet-tdt-0.6b-v2",
+  "swift_repo_commit": "542fffacb3be8de47024b3b54888f71d72d46d30",
+  "cli": "mlx-audio-swift-stt",
+  "generated_by": "tools/oracle_swift/dump_transcripts.sh",
+  "files": [
+    "false-turn.json",
+    "multi_speaker.json",
+    "intention.json",
+    "conversational_a.json",
+    "conversational_fr.json",
+    "noisy_audio.json",
+    "noisy_audio_target.json"
+  ]
+}

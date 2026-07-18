@@ -1,0 +1,19 @@
+{
+  "language" : null,
+  "peak_memory_usage" : 0,
+  "prompt_tps" : 0,
+  "segments" : [
+    {
+      "text" : " Intention.",
+      "start" : 0.23999999999999999,
+      "duration" : 1.04,
+      "end" : 1.28
+    }
+  ],
+  "text" : "Intention.",
+  "prompt_tokens" : 0,
+  "total_tokens" : 0,
+  "total_time" : 0,
+  "generation_tokens" : 0,
+  "generation_tps" : 0
+}

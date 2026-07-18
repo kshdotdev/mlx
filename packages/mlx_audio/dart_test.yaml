@@ -12,3 +12,5 @@ concurrency: 1
 tags:
   weights:
     skip: "downloads the ~1.2GB parakeet-tdt-0.6b-v2 checkpoint; run with `dart test -t weights --run-skipped`"
+  e2e:
+    skip: "L4 end-to-end parity: loads the real checkpoint and runs full decode on 7 wavs; run with `dart test -t e2e --run-skipped`"
