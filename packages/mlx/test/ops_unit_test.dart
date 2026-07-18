@@ -226,6 +226,18 @@ void main() {
       }
     });
 
+    test('minimum / rsqrt', () {
+      final mn = minimum(_f32([1, 5, 3]), _f32([4, 2, 3]));
+      final rs = rsqrt(_f32([1, 4, 0.25]));
+      expect(_read(mn), [1, 2, 3]);
+      final got = _read(rs);
+      expect(got[0], closeTo(1.0, 1e-5)); // 1/sqrt(1)
+      expect(got[1], closeTo(0.5, 1e-5)); // 1/sqrt(4)
+      expect(got[2], closeTo(2.0, 1e-5)); // 1/sqrt(0.25)
+      mn.dispose();
+      rs.dispose();
+    });
+
     test('logSumExp over all elements', () {
       final a = _f32([0, 0]);
       final r = logSumExp(a);

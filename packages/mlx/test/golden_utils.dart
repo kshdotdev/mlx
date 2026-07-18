@@ -83,16 +83,22 @@ Float32List _toF32(MlxArray x) {
   }
 }
 
-/// Asserts [actual] ≈ [expected] elementwise: `|a - e| <= atol + rtol * |e|`.
+/// Asserts [actual] ≈ [expected]: identical shape, then elementwise
+/// `|a - e| <= atol + rtol * |e|`.
 ///
-/// Both are read back through float32. On failure reports the first offending
-/// index (with values and the tolerance there) and the max absolute difference.
+/// The shape is checked first (so a permuted/reshaped result cannot pass on
+/// flattened values alone). Both are read back through float32. On value failure
+/// reports the first offending index (with values and the tolerance there) and
+/// the max absolute difference.
 void expectAllClose(
   MlxArray actual,
   MlxArray expected, {
   double atol = 1e-5,
   double rtol = 1e-5,
 }) {
+  expect(actual.shape, equals(expected.shape),
+      reason: 'shape mismatch: actual ${actual.shape} vs '
+          'expected ${expected.shape}');
   final a = _toF32(actual);
   final e = _toF32(expected);
   expect(a.length, e.length,
