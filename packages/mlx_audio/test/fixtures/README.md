@@ -17,3 +17,16 @@ resampler property test.
 
 These are inputs to Dart tests only; the committed goldens under
 `test/goldens/dsp/` carry the expected numbers (see `tools/oracle/gen_dsp_goldens.py`).
+
+## Model config
+
+| file                                   | origin |
+|----------------------------------------|--------|
+| `parakeet_tdt_0_6b_v2_config.json`     | `mlx-community/parakeet-tdt-0.6b-v2` `config.json` (HF), fetched verbatim |
+
+Fetched once via
+`curl -sL https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2/resolve/main/config.json`
+and committed unchanged. It is the NeMo-exported model config that
+`parakeet_config_test.dart` parses (`ParakeetTdtConfig.parse`); small enough to
+vendor. Encoder-side goldens for the Conformer / attention modules live under
+`test/goldens/parakeet/` (see `tools/oracle/gen_parakeet_goldens.py`).

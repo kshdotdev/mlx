@@ -32,5 +32,22 @@ export 'src/core/dsp.dart'
 export 'src/core/audio_io.dart'
     show AudioData, loadAudio, resample, loadAudioMono16k;
 
+// Parakeet config parsing (stt/parakeet/parakeet_config.dart).
+export 'src/stt/parakeet/parakeet_config.dart'
+    show
+        ParakeetVariant,
+        ParakeetConfigException,
+        PreprocessConfig,
+        EncoderConfig,
+        PredictNetworkConfig,
+        JointNetworkConfig,
+        PredictConfig,
+        JointConfig,
+        GreedyConfig,
+        TdtDecodingConfig,
+        ParakeetVariantResolver,
+        ParakeetTdtConfig,
+        scrubConfigJson;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
