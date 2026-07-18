@@ -27,5 +27,9 @@ export 'src/core/dsp.dart'
         stft,
         logMelSpectrogram;
 
+// Host-side audio I/O (audio_io.dart).
+export 'src/core/audio_io.dart'
+    show AudioData, loadAudio, resample, loadAudioMono16k;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
