@@ -1,0 +1,18 @@
+{
+  "atol": 1e-06,
+  "inputs": [],
+  "op": "melFilters",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "fMax": 8000.0,
+    "fMin": 0.0,
+    "melScale": "slaney",
+    "nFft": 512,
+    "nMels": 128,
+    "norm": "slaney",
+    "sampleRate": 16000
+  },
+  "rtol": 1e-06
+}

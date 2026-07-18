@@ -1,0 +1,13 @@
+{
+  "atol": 1e-06,
+  "inputs": [],
+  "op": "window",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "kind": "win_blackman_sym",
+    "size": 400
+  },
+  "rtol": 1e-06
+}

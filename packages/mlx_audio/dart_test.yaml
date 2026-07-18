@@ -1,0 +1,6 @@
+# MLX's Metal backend keeps process-global command-queue state and is not safe
+# to drive from multiple test isolates at once — concurrent use crashes with
+# "Completed handler provided after commit call" inside Metal. The native shim
+# is single-isolate by design (see packages/mlx/native/shim/mlxc_dart_shim.c),
+# so run the suites serially. Same constraint as packages/mlx/dart_test.yaml.
+concurrency: 1

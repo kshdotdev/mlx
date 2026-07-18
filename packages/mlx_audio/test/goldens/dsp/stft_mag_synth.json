@@ -1,0 +1,19 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "stftMagnitude",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "center": true,
+    "hopLength": 160,
+    "nFft": 512,
+    "padMode": "constant",
+    "winLength": 512,
+    "window": "hann_sym_400_centered_512"
+  },
+  "rtol": 0.0001
+}

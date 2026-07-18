@@ -1,0 +1,31 @@
+{
+  "generator": "tools/oracle/gen_dsp_goldens.py",
+  "notes": "See module docstring for oracle-vs-Swift discrepancies.",
+  "oracle": "parakeet_mlx.audio.get_logmel",
+  "preprocess_args": {
+    "dither": 0.0,
+    "features": 128,
+    "hopLength": 160,
+    "logGuard": 1e-05,
+    "magPower": 2.0,
+    "nFft": 512,
+    "normalize": "per_feature",
+    "padMode": "reflect",
+    "padTo": 0,
+    "padValue": 0.0,
+    "preemph": 0.97,
+    "sampleRate": 16000,
+    "winLength": 400,
+    "window": "hann",
+    "windowSize": 0.025,
+    "windowStride": 0.01
+  },
+  "versions": {
+    "librosa": "0.11.0",
+    "mlx": "0.31.1",
+    "numpy": "2.4.6",
+    "parakeet-mlx": "0.5.2",
+    "scipy": "1.18.0"
+  },
+  "wav_float_convention": "int16 / 32768.0"
+}
