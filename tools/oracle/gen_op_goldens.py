@@ -446,6 +446,37 @@ def main():
     rt = x.astype(mx.bfloat16).astype(mx.float32)
     save_case("astype_bf16", {"in_0": x, "out_0": rt}, "asType", {}, 3e-2, 3e-2)
 
+    # --- random.categorical with an explicit key ---------------------------
+    # FIXED (non-random) logits + explicit key so this case is reproducible from
+    # the key alone and does not disturb the global-RNG draw order of the cases
+    # above. Verifies mlx-c's key derivation + categorical match Python MLX
+    # exactly: mx.random.key(42) -> [0, 42]; sampling is int index output, stored
+    # as int32 for the Dart side (categorical returns uint32). atol/rtol 0: the
+    # sampled indices must match bit-for-bit.
+    cat_logits = mx.array(
+        [
+            [2.0, 1.0, 0.1, -1.0, 0.5],
+            [-1.0, 0.2, 3.0, 0.0, 1.5],
+            [0.0, 0.0, 0.0, 5.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+        ],
+        dtype=mx.float32,
+    )
+    cat_key = mx.random.key(42)
+    cat_out = mx.random.categorical(cat_logits, axis=-1, key=cat_key)
+    save_case(
+        "categorical_key",
+        {
+            "in_0": cat_logits,
+            "in_key": cat_key.astype(mx.int32),
+            "out_0": cat_out.astype(mx.int32),
+        },
+        "categorical",
+        {"axis": -1, "seed": 42},
+        0.0,
+        0.0,
+    )
+
     print(f"Wrote goldens to {OUT_DIR}")
 
 

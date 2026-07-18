@@ -130,6 +130,9 @@ functions:
     - 'mlx_pad.*'
     - 'mlx_all.*'
     - 'mlx_any.*'
+    # Random: key constructor + categorical sampling (Whisper decode sampling).
+    - 'mlx_random_key'
+    - 'mlx_random_categorical.*'
   exclude:
     # These use __fp16 / __bf16 / _Complex element accessors that ffigen cannot
     # map to a Dart type. Host readback goes through float32 (astype) instead.

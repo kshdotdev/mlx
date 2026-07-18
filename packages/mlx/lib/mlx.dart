@@ -27,6 +27,9 @@ export 'src/fast/fast.dart'
 // Real-input FFT (fft.h).
 export 'src/fft/fft.dart' show rfft, irfft;
 
+// Random sampling (random.h).
+export 'src/random/random.dart' show randomKey, categorical;
+
 // Safetensors loading (io.h).
 export 'src/io/safetensors.dart' show loadSafetensors;
 

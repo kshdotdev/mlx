@@ -7377,6 +7377,141 @@ class MlxBindings {
         int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
       >();
 
+  int mlx_random_categorical_shape(
+    ffi.Pointer<mlx_array> res,
+    mlx_array logits,
+    int axis,
+    ffi.Pointer<ffi.Int> shape,
+    int shape_num,
+    mlx_array key,
+    mlx_stream s,
+  ) {
+    return _mlx_random_categorical_shape(
+      res,
+      logits,
+      axis,
+      shape,
+      shape_num,
+      key,
+      s,
+    );
+  }
+
+  late final _mlx_random_categorical_shapePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            ffi.Int,
+            ffi.Pointer<ffi.Int>,
+            ffi.Size,
+            mlx_array,
+            mlx_stream,
+          )
+        >
+      >('mlx_random_categorical_shape');
+  late final _mlx_random_categorical_shape = _mlx_random_categorical_shapePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          int,
+          ffi.Pointer<ffi.Int>,
+          int,
+          mlx_array,
+          mlx_stream,
+        )
+      >();
+
+  int mlx_random_categorical_num_samples(
+    ffi.Pointer<mlx_array> res,
+    mlx_array logits_,
+    int axis,
+    int num_samples,
+    mlx_array key,
+    mlx_stream s,
+  ) {
+    return _mlx_random_categorical_num_samples(
+      res,
+      logits_,
+      axis,
+      num_samples,
+      key,
+      s,
+    );
+  }
+
+  late final _mlx_random_categorical_num_samplesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            ffi.Int,
+            ffi.Int,
+            mlx_array,
+            mlx_stream,
+          )
+        >
+      >('mlx_random_categorical_num_samples');
+  late final _mlx_random_categorical_num_samples =
+      _mlx_random_categorical_num_samplesPtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<mlx_array>,
+              mlx_array,
+              int,
+              int,
+              mlx_array,
+              mlx_stream,
+            )
+          >();
+
+  int mlx_random_categorical(
+    ffi.Pointer<mlx_array> res,
+    mlx_array logits,
+    int axis,
+    mlx_array key,
+    mlx_stream s,
+  ) {
+    return _mlx_random_categorical(res, logits, axis, key, s);
+  }
+
+  late final _mlx_random_categoricalPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            ffi.Int,
+            mlx_array,
+            mlx_stream,
+          )
+        >
+      >('mlx_random_categorical');
+  late final _mlx_random_categorical = _mlx_random_categoricalPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          int,
+          mlx_array,
+          mlx_stream,
+        )
+      >();
+
+  int mlx_random_key(ffi.Pointer<mlx_array> res, int seed) {
+    return _mlx_random_key(res, seed);
+  }
+
+  late final _mlx_random_keyPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Int Function(ffi.Pointer<mlx_array>, ffi.Uint64)>
+      >('mlx_random_key');
+  late final _mlx_random_key = _mlx_random_keyPtr
+      .asFunction<int Function(ffi.Pointer<mlx_array>, int)>();
+
   /// @{
   int mlx_async_eval(mlx_vector_array outputs) {
     return _mlx_async_eval(outputs);

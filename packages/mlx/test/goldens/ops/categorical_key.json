@@ -1,0 +1,16 @@
+{
+  "atol": 0.0,
+  "inputs": [
+    "in_0",
+    "in_key"
+  ],
+  "op": "categorical",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axis": -1,
+    "seed": 42
+  },
+  "rtol": 0.0
+}
