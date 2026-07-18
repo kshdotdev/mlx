@@ -67,6 +67,9 @@ functions:
     - 'mlx_pad.*'
     - 'mlx_as_strided.*'
     - 'mlx_broadcast.*'
+    # Row-major materialization for host readback of non-contiguous views
+    # (transpose / broadcast / as_strided share/reorder the source buffer).
+    - 'mlx_contiguous'
     - 'mlx_slice.*'
     - 'mlx_take.*'
     - 'mlx_gather.*'
@@ -116,6 +119,10 @@ functions:
     - 'mlx_ceil.*'
     - 'mlx_round.*'
     - 'mlx_rint.*'
+    # Complex part accessors — used to read back rfft output as two real arrays
+    # (mlx-c's complex element accessors are excluded; see below).
+    - 'mlx_real'
+    - 'mlx_imag'
     - 'mlx_repeat.*'
     - 'mlx_pad.*'
     - 'mlx_all.*'

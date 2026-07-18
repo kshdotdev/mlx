@@ -147,6 +147,43 @@ final class MlxArray implements Finalizable {
     return result;
   }
 
+  /// Internal factory for the ops layer (creation/indexing/reduction/…).
+  ///
+  /// Builds a new array from an mlx-c op that writes its result into a freshly
+  /// boxed [mlx_array], with the [NativeFinalizer] attached BEFORE the checked
+  /// call. Delegates to [_result]; see it for the exception-safety contract.
+  /// Not part of the public API surface (the barrel exports it only because
+  /// Dart privacy is library-scoped) — call the typed ops instead.
+  static MlxArray fromOp(
+    String op,
+    int Function(Pointer<mlx_array> res) call,
+  ) =>
+      _result(op, call);
+
+  /// Internal factory that tolerates a single non-error [sentinel] status.
+  ///
+  /// Like [fromOp], but returns `null` when [call] yields [sentinel] instead of
+  /// throwing. Used by `mlx_map_string_to_array_iterator_next` /
+  /// `mlx_vector_array_get`-style loops where a status of `2` signals "end", not
+  /// an error. On the sentinel path the box keeps its null `ctx` (the op did not
+  /// write), so [dispose] frees it safely. Any other non-zero status still
+  /// throws via [check].
+  static MlxArray? fromOpOrNull(
+    String op,
+    int sentinel,
+    int Function(Pointer<mlx_array> res) call,
+  ) {
+    final box = b.mlxc_box_new();
+    final result = MlxArray._(box); // finalizer attached before the risky call
+    final status = call(box);
+    if (status == sentinel) {
+      result.dispose();
+      return null;
+    }
+    check(status, op);
+    return result;
+  }
+
   /// Casts to [dtype], returning a new array (the source is unchanged).
   MlxArray astype(DType dtype) {
     final src = native; // throws if disposed
@@ -158,24 +195,44 @@ final class MlxArray implements Finalizable {
 
   // --- Readback -------------------------------------------------------------
 
+  /// A row-major contiguous copy of this array.
+  ///
+  /// `mlx_array_data_*` exposes the raw buffer in physical order, which does not
+  /// match the logical order for non-contiguous arrays (transpose / broadcast /
+  /// as_strided share or reorder the source buffer). Host readback therefore
+  /// materializes through this first. Already-contiguous arrays incur only a
+  /// cheap copy.
+  MlxArray _contiguous() => _result('contiguous',
+      (res) => b.mlx_contiguous(res, native, false, defaultStream.native));
+
   /// Copies the array out as a [Float32List]. Requires a float32 array.
   Float32List toFloat32List() {
     _requireDtype(DType.float32, 'toFloat32List');
-    eval(<MlxArray>[this]);
     final n = size;
     if (n == 0) return Float32List(0);
-    final p = b.mlx_array_data_float32(native);
-    return Float32List.fromList(p.asTypedList(n));
+    final c = _contiguous();
+    try {
+      eval(<MlxArray>[c]);
+      final p = b.mlx_array_data_float32(c.native);
+      return Float32List.fromList(p.asTypedList(n));
+    } finally {
+      c.dispose();
+    }
   }
 
   /// Copies the array out as an [Int32List]. Requires an int32 array.
   Int32List toInt32List() {
     _requireDtype(DType.int32, 'toInt32List');
-    eval(<MlxArray>[this]);
     final n = size;
     if (n == 0) return Int32List(0);
-    final p = b.mlx_array_data_int32(native);
-    return Int32List.fromList(p.asTypedList(n));
+    final c = _contiguous();
+    try {
+      eval(<MlxArray>[c]);
+      final p = b.mlx_array_data_int32(c.native);
+      return Int32List.fromList(p.asTypedList(n));
+    } finally {
+      c.dispose();
+    }
   }
 
   /// Reads a scalar float32 value. Requires a float32 array of size 1.

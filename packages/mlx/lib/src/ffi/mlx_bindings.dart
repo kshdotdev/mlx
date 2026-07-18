@@ -4096,6 +4096,31 @@ class MlxBindings {
         int Function(ffi.Pointer<mlx_array>, mlx_vector_array, mlx_stream)
       >();
 
+  int mlx_contiguous(
+    ffi.Pointer<mlx_array> res,
+    mlx_array a,
+    bool allow_col_major,
+    mlx_stream s,
+  ) {
+    return _mlx_contiguous(res, a, allow_col_major, s);
+  }
+
+  late final _mlx_contiguousPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            ffi.Bool,
+            mlx_stream,
+          )
+        >
+      >('mlx_contiguous');
+  late final _mlx_contiguous = _mlx_contiguousPtr
+      .asFunction<
+        int Function(ffi.Pointer<mlx_array>, mlx_array, bool, mlx_stream)
+      >();
+
   int mlx_cos(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {
     return _mlx_cos(res, a, s);
   }
@@ -4766,6 +4791,21 @@ class MlxBindings {
   late final _mlx_greater_equal = _mlx_greater_equalPtr
       .asFunction<
         int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_array, mlx_stream)
+      >();
+
+  int mlx_imag(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {
+    return _mlx_imag(res, a, s);
+  }
+
+  late final _mlx_imagPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
+        >
+      >('mlx_imag');
+  late final _mlx_imag = _mlx_imagPtr
+      .asFunction<
+        int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
       >();
 
   int mlx_less(
@@ -5817,6 +5857,21 @@ class MlxBindings {
   late final _mlx_prod = _mlx_prodPtr
       .asFunction<
         int Function(ffi.Pointer<mlx_array>, mlx_array, bool, mlx_stream)
+      >();
+
+  int mlx_real(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {
+    return _mlx_real(res, a, s);
+  }
+
+  late final _mlx_realPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
+        >
+      >('mlx_real');
+  late final _mlx_real = _mlx_realPtr
+      .asFunction<
+        int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
       >();
 
   int mlx_repeat_axis(
