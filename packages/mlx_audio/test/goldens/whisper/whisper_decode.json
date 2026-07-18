@@ -1,0 +1,174 @@
+{
+  "provenance": {
+    "generator": "tools/oracle/gen_whisper_goldens.py",
+    "oracle": "tokenizers.Tokenizer (byte-level BPE decode)",
+    "tokenizer_json": "openai/whisper-tiny tokenizer.json (committed fixture)",
+    "special_ids_source": "tokenizer_config.json added_tokens_decoder keys",
+    "timestamp_begin_id": 50364,
+    "filter_rule": "0 <= id < timestampBeginId and id not in special"
+  },
+  "cases": [
+    {
+      "name": "hello_world",
+      "ids": [
+        15947,
+        1002
+      ],
+      "expected": "Hello world"
+    },
+    {
+      "name": "leading_space",
+      "ids": [
+        5775,
+        1901
+      ],
+      "expected": " leading space"
+    },
+    {
+      "name": "unicode_accents",
+      "ids": [
+        496,
+        69,
+        526,
+        14415,
+        449,
+        526,
+        1667,
+        15487,
+        303
+      ],
+      "expected": "café résumé naïve"
+    },
+    {
+      "name": "emoji",
+      "ids": [
+        17155,
+        0,
+        36276,
+        233,
+        31595,
+        1500,
+        19034,
+        100
+      ],
+      "expected": "Hi! 👋 emoji test 🎧"
+    },
+    {
+      "name": "punctuation",
+      "ids": [
+        45,
+        36353,
+        34466,
+        11,
+        27006,
+        16073,
+        485,
+        293,
+        8240,
+        279,
+        2958,
+        45939,
+        13
+      ],
+      "expected": "Numbers 123, punctuation... and dashes—done."
+    },
+    {
+      "name": "apostrophe",
+      "ids": [
+        3522,
+        311,
+        264,
+        14862,
+        6545,
+        311,
+        1691,
+        11,
+        1943,
+        380,
+        309,
+        30
+      ],
+      "expected": "It's the tokenizer's job, isn't it?"
+    },
+    {
+      "name": "multiline",
+      "ids": [
+        29581,
+        1622,
+        198,
+        27375,
+        1622,
+        197,
+        83,
+        455,
+        2883
+      ],
+      "expected": "first line\nsecond line\ttabbed"
+    },
+    {
+      "name": "cjk",
+      "ids": [
+        26410,
+        24486,
+        14384,
+        3225,
+        35752
+      ],
+      "expected": "你好世界 こんにちは"
+    },
+    {
+      "name": "prompt_prefix_and_eot",
+      "ids": [
+        50258,
+        50259,
+        50359,
+        50363,
+        2278,
+        1702,
+        6292,
+        21026,
+        16704,
+        670,
+        264,
+        14847,
+        3000,
+        50257
+      ],
+      "expected": "The quick brown fox jumps over the lazy dog"
+    },
+    {
+      "name": "interleaved_timestamps",
+      "ids": [
+        50258,
+        50259,
+        50359,
+        50363,
+        50364,
+        675,
+        1913,
+        456,
+        50464,
+        2674,
+        18787,
+        19293,
+        50257
+      ],
+      "expected": "hello there general kenobi"
+    },
+    {
+      "name": "out_of_range_ids",
+      "ids": [
+        -1,
+        50258,
+        50259,
+        16614,
+        381,
+        30822,
+        999999,
+        50363,
+        50257
+      ],
+      "expected": "robust filtering"
+    }
+  ]
+}

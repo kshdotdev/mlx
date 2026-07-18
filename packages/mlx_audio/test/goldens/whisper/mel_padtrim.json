@@ -1,0 +1,16 @@
+{
+  "atol": 0.001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "whisperLogMel",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "layout": "nFrames,nMels",
+    "nMels": 80,
+    "tileCount": 16
+  },
+  "rtol": 0.0
+}
