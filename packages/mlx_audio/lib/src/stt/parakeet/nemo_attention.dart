@@ -78,33 +78,51 @@ class RelPositionMultiHeadAttention extends Module {
     final qProj = _linearQ(q);
     final kProj = _linearK(k);
     final vProj = _linearV(v);
-    var pProj = _linearPos(posEmb);
+    final pProjRaw = _linearPos(posEmb);
 
     final batch = qProj.shape[0];
     final qSeq = qProj.shape[1];
     final kSeq = kProj.shape[1];
-    final posLen = pProj.shape[1];
+    final posLen = pProjRaw.shape[1];
 
-    if (pProj.shape[0] == 1 && batch > 1) {
-      pProj = broadcast(pProj, to: <int>[batch, posLen, nFeat]);
+    final MlxArray pProj;
+    if (pProjRaw.shape[0] == 1 && batch > 1) {
+      pProj = broadcast(pProjRaw, to: <int>[batch, posLen, nFeat]);
+      pProjRaw.dispose();
+    } else {
+      pProj = pProjRaw;
     }
 
     final qHeads = qProj.reshaped(<int>[batch, qSeq, nHead, headDim]);
+    qProj.dispose();
     final posBiasU = paramOf('pos_bias_u')!;
     final posBiasV = paramOf('pos_bias_v')!;
-    final qU = add(qHeads, posBiasU).transposed(<int>[0, 2, 1, 3]);
-    final qV = add(qHeads, posBiasV).transposed(<int>[0, 2, 1, 3]);
+    final qUsum = add(qHeads, posBiasU);
+    final qU = qUsum.transposed(<int>[0, 2, 1, 3]);
+    qUsum.dispose();
+    final qVsum = add(qHeads, posBiasV);
+    final qV = qVsum.transposed(<int>[0, 2, 1, 3]);
+    qVsum.dispose();
+    qHeads.dispose();
 
-    final kHeads =
-        kProj.reshaped(<int>[batch, kSeq, nHead, headDim]).transposed(<int>[0, 2, 1, 3]);
-    final vHeads =
-        vProj.reshaped(<int>[batch, kSeq, nHead, headDim]).transposed(<int>[0, 2, 1, 3]);
-    final pHeads = pProj
-        .reshaped(<int>[batch, posLen, nHead, headDim])
-        .transposed(<int>[0, 2, 1, 3]);
+    final kReshaped = kProj.reshaped(<int>[batch, kSeq, nHead, headDim]);
+    kProj.dispose();
+    final kHeads = kReshaped.transposed(<int>[0, 2, 1, 3]);
+    kReshaped.dispose();
+    final vReshaped = vProj.reshaped(<int>[batch, kSeq, nHead, headDim]);
+    vProj.dispose();
+    final vHeads = vReshaped.transposed(<int>[0, 2, 1, 3]);
+    vReshaped.dispose();
+    final pReshaped = pProj.reshaped(<int>[batch, posLen, nHead, headDim]);
+    pProj.dispose();
+    final pHeads = pReshaped.transposed(<int>[0, 2, 1, 3]);
+    pReshaped.dispose();
 
     final pT = pHeads.swappedAxes(-2, -1);
+    pHeads.dispose();
     final bd0 = matmul(qV, pT);
+    pT.dispose();
+    qV.dispose();
     final bd1 = relShift(bd0);
     bd0.dispose();
     final bdSliced = bd1.sliceAxis(3, begin: 0, end: kSeq);
@@ -124,9 +142,17 @@ class RelPositionMultiHeadAttention extends Module {
       scale: scale,
       mask: matrixBd,
     );
-    final merged =
-        attended.transposed(<int>[0, 2, 1, 3]).reshaped(<int>[batch, qSeq, nHead * headDim]);
-    return _linearOut(merged);
+    qU.dispose();
+    kHeads.dispose();
+    vHeads.dispose();
+    matrixBd.dispose();
+    final attendedT = attended.transposed(<int>[0, 2, 1, 3]);
+    attended.dispose();
+    final merged = attendedT.reshaped(<int>[batch, qSeq, nHead * headDim]);
+    attendedT.dispose();
+    final out = _linearOut(merged);
+    merged.dispose();
+    return out;
   }
 }
 
