@@ -1,0 +1,17 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "mean",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axes": [
+      0
+    ],
+    "keepDims": false
+  },
+  "rtol": 0.0001
+}

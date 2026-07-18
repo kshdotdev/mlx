@@ -1,0 +1,12 @@
+{
+  "atol": 0.03,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "asType",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {},
+  "rtol": 0.03
+}

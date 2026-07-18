@@ -1,0 +1,17 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "reshaped",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "shape": [
+      6,
+      4
+    ]
+  },
+  "rtol": 1e-05
+}

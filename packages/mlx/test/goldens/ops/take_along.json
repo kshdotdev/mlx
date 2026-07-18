@@ -1,0 +1,15 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0",
+    "in_1"
+  ],
+  "op": "takeAlong",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axis": 1
+  },
+  "rtol": 1e-05
+}

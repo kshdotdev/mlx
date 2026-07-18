@@ -1,0 +1,17 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "sliceAxis",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axis": 1,
+    "begin": 1,
+    "end": 4,
+    "stride": 1
+  },
+  "rtol": 1e-05
+}

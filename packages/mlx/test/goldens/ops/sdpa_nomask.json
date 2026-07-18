@@ -1,0 +1,17 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0",
+    "in_1",
+    "in_2"
+  ],
+  "op": "scaledDotProductAttention",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "mask": false,
+    "scale": 0.125
+  },
+  "rtol": 0.0001
+}

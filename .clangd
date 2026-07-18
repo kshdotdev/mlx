@@ -1,0 +1,2 @@
+CompileFlags:
+  Add: [-I.cache/mlx-c, -Ipackages/mlx/native/shim]

@@ -1,0 +1,22 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "padded",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "high": [
+      1,
+      2
+    ],
+    "low": [
+      1,
+      0
+    ],
+    "value": 0.0
+  },
+  "rtol": 1e-05
+}

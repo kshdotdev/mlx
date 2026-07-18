@@ -1,0 +1,14 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0",
+    "in_1",
+    "in_2"
+  ],
+  "op": "which",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {},
+  "rtol": 1e-05
+}

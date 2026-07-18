@@ -1,0 +1,16 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0",
+    "in_1"
+  ],
+  "op": "fastLayerNorm",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "bias": false,
+    "eps": 1e-05
+  },
+  "rtol": 1e-05
+}

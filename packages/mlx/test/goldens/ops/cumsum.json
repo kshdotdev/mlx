@@ -1,0 +1,14 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "cumsum",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axis": 1
+  },
+  "rtol": 0.0001
+}

@@ -1,0 +1,15 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "swappedAxes",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "a": 0,
+    "b": 1
+  },
+  "rtol": 1e-05
+}

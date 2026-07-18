@@ -1,0 +1,17 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "broadcast",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "to": [
+      4,
+      3
+    ]
+  },
+  "rtol": 1e-05
+}

@@ -1,0 +1,17 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "max",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axes": [
+      1
+    ],
+    "keepDims": false
+  },
+  "rtol": 1e-05
+}

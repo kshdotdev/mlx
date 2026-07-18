@@ -1,0 +1,18 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "std",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "axes": [
+      1
+    ],
+    "ddof": 0,
+    "keepDims": true
+  },
+  "rtol": 0.0001
+}

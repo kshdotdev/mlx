@@ -1,0 +1,25 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "slice",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "begin": [
+      1,
+      0
+    ],
+    "end": [
+      3,
+      5
+    ],
+    "strides": [
+      1,
+      2
+    ]
+  },
+  "rtol": 1e-05
+}

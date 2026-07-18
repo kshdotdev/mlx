@@ -1,0 +1,22 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "asStrided",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "offset": 0,
+    "shape": [
+      4,
+      400
+    ],
+    "strides": [
+      160,
+      1
+    ]
+  },
+  "rtol": 1e-05
+}

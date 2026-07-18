@@ -1,0 +1,13 @@
+{
+  "atol": 0.002,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "rfft",
+  "outputs": [
+    "out_imag",
+    "out_real"
+  ],
+  "params": {},
+  "rtol": 0.0001
+}

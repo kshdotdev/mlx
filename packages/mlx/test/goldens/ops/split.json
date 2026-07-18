@@ -1,0 +1,17 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "split",
+  "outputs": [
+    "out_0",
+    "out_1",
+    "out_2"
+  ],
+  "params": {
+    "axis": 0,
+    "parts": 3
+  },
+  "rtol": 1e-05
+}
