@@ -4121,6 +4121,120 @@ class MlxBindings {
         int Function(ffi.Pointer<mlx_array>, mlx_array, bool, mlx_stream)
       >();
 
+  int mlx_conv1d(
+    ffi.Pointer<mlx_array> res,
+    mlx_array input,
+    mlx_array weight,
+    int stride,
+    int padding,
+    int dilation,
+    int groups,
+    mlx_stream s,
+  ) {
+    return _mlx_conv1d(
+      res,
+      input,
+      weight,
+      stride,
+      padding,
+      dilation,
+      groups,
+      s,
+    );
+  }
+
+  late final _mlx_conv1dPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            mlx_array,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            mlx_stream,
+          )
+        >
+      >('mlx_conv1d');
+  late final _mlx_conv1d = _mlx_conv1dPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          mlx_array,
+          int,
+          int,
+          int,
+          int,
+          mlx_stream,
+        )
+      >();
+
+  int mlx_conv2d(
+    ffi.Pointer<mlx_array> res,
+    mlx_array input,
+    mlx_array weight,
+    int stride_0,
+    int stride_1,
+    int padding_0,
+    int padding_1,
+    int dilation_0,
+    int dilation_1,
+    int groups,
+    mlx_stream s,
+  ) {
+    return _mlx_conv2d(
+      res,
+      input,
+      weight,
+      stride_0,
+      stride_1,
+      padding_0,
+      padding_1,
+      dilation_0,
+      dilation_1,
+      groups,
+      s,
+    );
+  }
+
+  late final _mlx_conv2dPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            mlx_array,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            mlx_stream,
+          )
+        >
+      >('mlx_conv2d');
+  late final _mlx_conv2d = _mlx_conv2dPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          mlx_array,
+          int,
+          int,
+          int,
+          int,
+          int,
+          int,
+          int,
+          mlx_stream,
+        )
+      >();
+
   int mlx_cos(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {
     return _mlx_cos(res, a, s);
   }

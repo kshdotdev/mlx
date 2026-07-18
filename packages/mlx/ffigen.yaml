@@ -53,6 +53,9 @@ functions:
     - 'mlx_divide.*'
     - 'mlx_negative.*'
     - 'mlx_matmul.*'
+    # Convolutions (channels-last) for the nn Conv1d/Conv2d layers (Phase 3).
+    - 'mlx_conv1d'
+    - 'mlx_conv2d'
     - 'mlx_reshape.*'
     - 'mlx_transpose.*'
     - 'mlx_swapaxes.*'

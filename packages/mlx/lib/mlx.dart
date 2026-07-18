@@ -30,6 +30,9 @@ export 'src/fft/fft.dart' show rfft, irfft;
 // Safetensors loading (io.h).
 export 'src/io/safetensors.dart' show loadSafetensors;
 
+// Neural-network layer (Module base + layers; see src/nn/nn.dart).
+export 'src/nn/nn.dart';
+
 // Array creation (creation.dart).
 export 'src/ops/creation.dart' show zeros, ones, full, arange, linspace;
 
