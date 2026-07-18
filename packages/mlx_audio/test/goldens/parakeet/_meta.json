@@ -1,0 +1,19 @@
+{
+  "generator": "tools/oracle/gen_parakeet_goldens.py",
+  "mel_variant": "ParakeetAudio.swift (symmetric hann centered, constant pad, Re^2+Im^2, slaney mel, log(x+2^-24), per-feature ddof=1)",
+  "oracle_modules": "parakeet_mlx.conformer / parakeet_mlx.attention",
+  "versions": {
+    "librosa": "0.11.0",
+    "mlx": "0.31.1",
+    "numpy": "2.4.6",
+    "parakeet-mlx": "0.5.2",
+    "scipy": "1.18.0"
+  },
+  "wav_float_convention": "int16 / 32768.0",
+  "weight_name_mapping": {
+    "note": "subsampling only; all other keys identical",
+    "pre_encode.conv.0.*": "pre_encode.conv0.*",
+    "pre_encode.conv.{2+3i}.*": "pre_encode.depthwise_layers.{i}.*",
+    "pre_encode.conv.{3+3i}.*": "pre_encode.pointwise_layers.{i}.*"
+  }
+}

@@ -49,5 +49,17 @@ export 'src/stt/parakeet/parakeet_config.dart'
         ParakeetTdtConfig,
         scrubConfigJson;
 
+// Parakeet encoder modules (stt/parakeet/).
+export 'src/stt/parakeet/nemo_attention.dart'
+    show relShift, RelPositionMultiHeadAttention, NemoRelPositionalEncoding;
+export 'src/stt/parakeet/parakeet_conformer.dart'
+    show
+        ConformerFeedForward,
+        ConformerConvolution,
+        ConformerBlock,
+        ConformerSubsampling,
+        ConformerEncoder;
+export 'src/stt/parakeet/parakeet_audio.dart' show parakeetLogMel;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';

@@ -1,0 +1,31 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0",
+    "in_pos"
+  ],
+  "op": "RelPositionMultiHeadAttention",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "bias": true,
+    "n_feat": 128,
+    "n_head": 4,
+    "seq_len": 8
+  },
+  "rtol": 0.0001,
+  "weights": [
+    "linear_k.bias",
+    "linear_k.weight",
+    "linear_out.bias",
+    "linear_out.weight",
+    "linear_pos.weight",
+    "linear_q.bias",
+    "linear_q.weight",
+    "linear_v.bias",
+    "linear_v.weight",
+    "pos_bias_u",
+    "pos_bias_v"
+  ]
+}

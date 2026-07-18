@@ -1,0 +1,27 @@
+{
+  "atol": 0.001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "parakeetLogMel",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "ddof": 1,
+    "hopLength": 160,
+    "logZeroGuardValue": 5.960464477539063e-08,
+    "magnitude": "Re2+Im2",
+    "nFft": 512,
+    "nMels": 128,
+    "normalize": "per_feature",
+    "padMode": "constant",
+    "preemph": 0.97,
+    "sampleRate": 16000,
+    "winLength": 400,
+    "window": "hann",
+    "windowCentered": true
+  },
+  "rtol": 0.0,
+  "weights": []
+}

@@ -1,0 +1,62 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0",
+    "in_pos"
+  ],
+  "op": "ConformerBlock",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "conv_kernel_size": 9,
+    "d_model": 256,
+    "ff_expansion_factor": 4,
+    "n_heads": 4,
+    "self_attention_model": "rel_pos",
+    "seq_len": 10,
+    "use_bias": true
+  },
+  "rtol": 0.0001,
+  "weights": [
+    "conv.batch_norm.bias",
+    "conv.batch_norm.running_mean",
+    "conv.batch_norm.running_var",
+    "conv.batch_norm.weight",
+    "conv.depthwise_conv.bias",
+    "conv.depthwise_conv.weight",
+    "conv.pointwise_conv1.bias",
+    "conv.pointwise_conv1.weight",
+    "conv.pointwise_conv2.bias",
+    "conv.pointwise_conv2.weight",
+    "feed_forward1.linear1.bias",
+    "feed_forward1.linear1.weight",
+    "feed_forward1.linear2.bias",
+    "feed_forward1.linear2.weight",
+    "feed_forward2.linear1.bias",
+    "feed_forward2.linear1.weight",
+    "feed_forward2.linear2.bias",
+    "feed_forward2.linear2.weight",
+    "norm_conv.bias",
+    "norm_conv.weight",
+    "norm_feed_forward1.bias",
+    "norm_feed_forward1.weight",
+    "norm_feed_forward2.bias",
+    "norm_feed_forward2.weight",
+    "norm_out.bias",
+    "norm_out.weight",
+    "norm_self_att.bias",
+    "norm_self_att.weight",
+    "self_attn.linear_k.bias",
+    "self_attn.linear_k.weight",
+    "self_attn.linear_out.bias",
+    "self_attn.linear_out.weight",
+    "self_attn.linear_pos.weight",
+    "self_attn.linear_q.bias",
+    "self_attn.linear_q.weight",
+    "self_attn.linear_v.bias",
+    "self_attn.linear_v.weight",
+    "self_attn.pos_bias_u",
+    "self_attn.pos_bias_v"
+  ]
+}

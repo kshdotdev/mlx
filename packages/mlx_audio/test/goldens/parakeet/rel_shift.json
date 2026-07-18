@@ -1,0 +1,20 @@
+{
+  "atol": 1e-06,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "relShift",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "shape": [
+      1,
+      2,
+      3,
+      5
+    ]
+  },
+  "rtol": 1e-06,
+  "weights": []
+}
