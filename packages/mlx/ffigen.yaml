@@ -1,0 +1,181 @@
+# ffigen configuration for the mlx-c v0.6.0 bindings + the Dart shim.
+#
+# Run from the package directory:  cd packages/mlx && dart run ffigen
+# The generated file (lib/src/ffi/mlx_bindings.dart) is committed to the repo.
+#
+# Allowlisting is by regex family so Phases 2-3 (tensor ops, NN layers) do not
+# require regeneration. Adding a missed symbol later is a harmless regenerate.
+name: MlxBindings
+description: |
+  Low-level FFI bindings to mlx-c (v0.6.0) and the mlxc_dart_shim helpers.
+  GENERATED FILE — do not edit by hand; regenerate via `dart run ffigen`.
+output: 'lib/src/ffi/mlx_bindings.dart'
+
+headers:
+  entry-points:
+    # mlx.h aggregates every mlx/c/*.h public header.
+    - '../../.cache/mlx-c/mlx/c/mlx.h'
+    - 'native/shim/mlxc_dart_shim.h'
+
+compiler-opts:
+  - '-I../../.cache/mlx-c'
+  - '-Inative/shim'
+
+functions:
+  include:
+    # Core object families (constructors, accessors, lifecycle).
+    - 'mlx_array_.*'
+    - 'mlx_vector_array_.*'
+    - 'mlx_map_string_to_array_.*'
+    - 'mlx_map_string_to_string_.*'
+    - 'mlx_string_.*'
+    - 'mlx_stream_.*'
+    - 'mlx_device_.*'
+    - 'mlx_dtype_size'
+    # Streams / devices / defaults / eval.
+    - 'mlx_default_.*'
+    - 'mlx_get_default_.*'
+    - 'mlx_set_default_.*'
+    - 'mlx_synchronize'
+    - 'mlx_eval'
+    - 'mlx_async_eval'
+    # Fast kernels, FFT, IO, version, error handler, shim.
+    - 'mlx_fast_.*'
+    - 'mlx_fft_.*'
+    - 'mlx_load_safetensors'
+    - 'mlx_version'
+    - 'mlx_set_error_handler'
+    - 'mlxc_.*'
+    # Op families used by Phases 2-3 (generous within the families below).
+    - 'mlx_add.*'
+    - 'mlx_subtract.*'
+    - 'mlx_multiply.*'
+    - 'mlx_divide.*'
+    - 'mlx_negative.*'
+    - 'mlx_matmul.*'
+    - 'mlx_reshape.*'
+    - 'mlx_transpose.*'
+    - 'mlx_swapaxes.*'
+    - 'mlx_moveaxis.*'
+    - 'mlx_astype.*'
+    - 'mlx_concatenate.*'
+    - 'mlx_stack.*'
+    - 'mlx_split.*'
+    - 'mlx_argmax.*'
+    - 'mlx_argmin.*'
+    - 'mlx_where.*'
+    - 'mlx_pad.*'
+    - 'mlx_as_strided.*'
+    - 'mlx_broadcast.*'
+    - 'mlx_slice.*'
+    - 'mlx_take.*'
+    - 'mlx_gather.*'
+    - 'mlx_mean.*'
+    - 'mlx_var.*'
+    - 'mlx_std.*'
+    - 'mlx_sum.*'
+    - 'mlx_prod.*'
+    - 'mlx_max.*'
+    - 'mlx_min.*'
+    - 'mlx_abs.*'
+    - 'mlx_square.*'
+    - 'mlx_sqrt.*'
+    - 'mlx_rsqrt.*'
+    - 'mlx_log.*'
+    - 'mlx_exp.*'
+    - 'mlx_power.*'
+    - 'mlx_maximum.*'
+    - 'mlx_minimum.*'
+    - 'mlx_softmax.*'
+    - 'mlx_logsumexp.*'
+    - 'mlx_sigmoid.*'
+    - 'mlx_erf.*'
+    - 'mlx_tan.*'
+    - 'mlx_cos.*'
+    - 'mlx_sin.*'
+    - 'mlx_cumsum.*'
+    - 'mlx_cumprod.*'
+    - 'mlx_tri.*'
+    - 'mlx_equal.*'
+    - 'mlx_not_equal.*'
+    - 'mlx_less.*'
+    - 'mlx_greater.*'
+    - 'mlx_logical_.*'
+    - 'mlx_zeros.*'
+    - 'mlx_ones.*'
+    - 'mlx_full.*'
+    - 'mlx_arange.*'
+    - 'mlx_linspace.*'
+    - 'mlx_expand_dims.*'
+    - 'mlx_squeeze.*'
+    - 'mlx_flatten.*'
+    - 'mlx_sort.*'
+    - 'mlx_argsort.*'
+    - 'mlx_clip.*'
+    - 'mlx_floor.*'
+    - 'mlx_ceil.*'
+    - 'mlx_round.*'
+    - 'mlx_rint.*'
+    - 'mlx_repeat.*'
+    - 'mlx_pad.*'
+    - 'mlx_all.*'
+    - 'mlx_any.*'
+  exclude:
+    # These use __fp16 / __bf16 / _Complex element accessors that ffigen cannot
+    # map to a Dart type. Host readback goes through float32 (astype) instead.
+    - 'mlx_array_item_float16'
+    - 'mlx_array_item_bfloat16'
+    - 'mlx_array_item_complex64'
+    - 'mlx_array_data_float16'
+    - 'mlx_array_data_bfloat16'
+    - 'mlx_array_data_complex64'
+
+# ffigen's per-type `include` does not, on its own, keep transitively-parsed
+# system declarations (<stdlib.h> drags in pthread/FILE/rusage/sigval/... via
+# array.h) out of the output. Excluding everything whose name does not start
+# with `mlx` (negative lookahead) keeps only the mlx-c + shim surface. All mlx
+# public types are named `mlx_*` / `mlxc_*`, so nothing we need is dropped.
+structs:
+  exclude:
+    - '^(?!mlx).*'
+
+unions:
+  # No mlx public API uses unions; drop the system ones (sigval, __mbstate_t, …).
+  exclude:
+    - '.*'
+
+# mlx_dtype / mlx_device_type are used as function parameters, so ffigen emits
+# them as real Dart enums (with `.value` / `.fromValue`) regardless of filters.
+# On macOS/arm64 a C enum is a 32-bit int, so the mapping is exact; silence the
+# implementation-defined-size warning. Our public DType (lib/src/core/dtype.dart)
+# still owns the mapping and converts via `mlx_dtype_.fromValue(...)`.
+silence-enum-warning: true
+
+typedefs:
+  exclude:
+    - '^(?!mlx).*'
+
+globals:
+  exclude:
+    - '.*'
+
+unnamed-enums:
+  include: []
+
+macros:
+  include: []
+
+preamble: |
+  // GENERATED FILE — DO NOT EDIT.
+  //
+  // Regenerate with:  cd packages/mlx && dart run ffigen
+  // Source: mlx-c v0.6.0 headers (.cache/mlx-c/mlx/c) + native/shim.
+  //
+  // ignore_for_file: type=lint
+  // ignore_for_file: unused_field, unused_element, camel_case_types
+  // ignore_for_file: non_constant_identifier_names, constant_identifier_names
+  // ignore_for_file: no_leading_underscores_for_local_identifiers
+
+comments:
+  style: any
+  length: brief
