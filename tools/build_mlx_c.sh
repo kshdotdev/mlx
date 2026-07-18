@@ -70,7 +70,7 @@ done < <(find "$BUILD_DIR" -name '*.dylib' -type f)
 
 # 5b. mlx.metallib — MLX resolves Metal kernels from the dylib's directory at
 #     runtime, so a missing metallib is an opaque failure at first eval. Hard-fail.
-metallib="$(find "$BUILD_DIR" -name 'mlx.metallib' -type f | head -1)"
+metallib="$(find "$BUILD_DIR" -name 'mlx.metallib' -type f | head -1 || true)"
 [ -n "$metallib" ] || die "mlx.metallib not found under $BUILD_DIR. It must sit beside the dylibs or MLX will fail at first eval. Aborting."
 cp -f "$metallib" "$PREFIX/"
 log "  copied mlx.metallib"

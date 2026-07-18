@@ -1,6 +1,7 @@
 name: mlx
 description: Dart FFI bindings to mlx-c for running MLX on Apple Silicon.
 version: 0.1.0
+repository: https://github.com/kshdotdev/mlx-audio-dart
 publish_to: none
 
 resolution: workspace

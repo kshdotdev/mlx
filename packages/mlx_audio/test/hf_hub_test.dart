@@ -31,9 +31,6 @@ class _FakeHub {
   /// Per-resolve-path request counter (asserts resume issues one extra request).
   final Map<String, int> resolveHits = <String, int>{};
 
-  /// If true, resolve ignores Range and always returns the full body (200).
-  bool ignoreRange = false;
-
   Future<void> start() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     _server!.listen(_handle);
@@ -96,7 +93,7 @@ class _FakeHub {
 
       final rangeHeader = req.headers.value(HttpHeaders.rangeHeader);
       var start = 0;
-      if (rangeHeader != null && !ignoreRange) {
+      if (rangeHeader != null) {
         final m = RegExp(r'bytes=(\d+)-').firstMatch(rangeHeader);
         if (m != null) start = int.parse(m.group(1)!);
       }

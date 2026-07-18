@@ -10,6 +10,16 @@ import 'package:mlx/mlx.dart';
 import 'package:mlx/src/ffi/library.dart' show resolveMlxPaths;
 import 'package:test/test.dart';
 
+/// Expected major.minor of the vendored MLX core for the pinned mlx-c v0.6.0.
+///
+/// This is the committed reference for the mlx-c/MLX pin: the full pin lives in
+/// the build manifest at `packages/mlx/native/lib/.mlx_c_version`, but that file
+/// is gitignored, so this prefix is the checked-in tripwire. If `mlxVersion()`
+/// no longer starts with this, the built native lib has drifted from the pin.
+/// Update this constant only when deliberately bumping mlx-c (and its vendored
+/// MLX core) in `tools/build_mlx_c.sh`.
+const String expectedMlxVersionPrefix = '0.31';
+
 void main() {
   group('loader', () {
     test('resolves an artifact dir with mlx.metallib colocated', () {
@@ -31,6 +41,18 @@ void main() {
       expect(v, isNotEmpty);
       // ignore: avoid_print
       print('mlx version: $v');
+    });
+
+    test('mlxVersion() matches the pinned MLX core prefix (drift tripwire)', () {
+      // Runtime tripwire for mlx-c/MLX drift: the built native lib must report
+      // the MLX core version vendored by the pinned mlx-c (see
+      // [expectedMlxVersionPrefix] and the gitignored .mlx_c_version manifest).
+      final v = mlxVersion();
+      expect(v, startsWith(expectedMlxVersionPrefix),
+          reason: 'MLX core $v drifted from the pinned '
+              '$expectedMlxVersionPrefix.x — rebuild native libs or update '
+              'expectedMlxVersionPrefix if the mlx-c pin was bumped '
+              'deliberately.');
     });
   });
 

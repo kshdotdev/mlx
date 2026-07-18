@@ -306,7 +306,8 @@ MlxArray _melWindow(String name, int winLength, {required bool periodic}) {
 /// Pipeline: optional pad-to → pre-emphasis → periodic-window STFT (reflect pad,
 /// window right-padded to [nFft]) → `(|Re| + |Im|)^magPower` magnitude → Slaney
 /// mel filterbank → `log(x + logGuard)` → per-feature (over time) normalization
-/// with ddof=0 and a `+1e-5` std floor. Returns shape `[1, T, nMels]`.
+/// with a `+1e-5` std floor (default ddof=0, configurable via [ddof]). Returns
+/// shape `[1, T, nMels]`.
 ///
 /// Phase 5's `ParakeetAudio` will call this with the model config values. The
 /// defaults reproduce the oracle; the knobs let Phase 5 express the

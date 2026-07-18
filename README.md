@@ -1,6 +1,6 @@
 # mlx-audio-dart
 
-A pure-Dart port of [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio),
+A pure-Dart port of [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift),
 running MLX models on Apple Silicon through Dart FFI bindings to
 [mlx-c](https://github.com/ml-explore/mlx-c). Milestone 1 targets Parakeet
 speech-to-text (STT).
