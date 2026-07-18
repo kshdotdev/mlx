@@ -1,0 +1,13 @@
+{
+  "atol": 0.002,
+  "in_seq_len": 101,
+  "inputs": [
+    "in_audio"
+  ],
+  "op": "ParakeetTdtModel.encode",
+  "outputs": [
+    "out_encoded",
+    "out_length"
+  ],
+  "rtol": 0.0
+}

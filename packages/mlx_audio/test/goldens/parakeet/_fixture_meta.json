@@ -1,0 +1,12 @@
+{
+  "batch_size_note": "pred-step goldens generated at B=1 (parakeet-mlx stacked-LSTM batch_first transpose == Swift NemoStackedLSTM only at B=1)",
+  "fixture_key_convention": "PRE-remap NeMo checkpoint names (encoder.pre_encode.conv.N, decoder.prediction.dec_rnn.lstm.N, joint.joint_net.2); fromDirectory remap is exercised",
+  "generator": "tools/oracle/gen_fixture_model.py",
+  "oracle_modules": "parakeet_mlx.conformer.Conformer / parakeet_mlx.rnnt.{PredictNetwork,JointNetwork}",
+  "versions": {
+    "librosa": "0.11.0",
+    "mlx": "0.31.1",
+    "numpy": "2.4.6",
+    "parakeet-mlx": "0.5.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "atol": 0.0001,
+  "blank_id": 4,
+  "inputs": [
+    "in_cell",
+    "in_hidden",
+    "in_token"
+  ],
+  "op": "PredictNetwork.step",
+  "outputs": [
+    "out_cell",
+    "out_hidden",
+    "out_pred"
+  ],
+  "rtol": 0.0001,
+  "token": 4
+}
