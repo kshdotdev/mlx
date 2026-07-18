@@ -20,6 +20,84 @@ export 'src/core/eval.dart' show eval;
 export 'src/core/exceptions.dart' show MlxException;
 export 'src/core/stream.dart' show MlxStream, defaultStream, defaultCpuStream;
 
+// Fast fused kernels (fast.h).
+export 'src/fast/fast.dart'
+    show scaledDotProductAttention, fastLayerNorm, fastRmsNorm;
+
+// Real-input FFT (fft.h).
+export 'src/fft/fft.dart' show rfft, irfft;
+
+// Safetensors loading (io.h).
+export 'src/io/safetensors.dart' show loadSafetensors;
+
+// Array creation (creation.dart).
+export 'src/ops/creation.dart' show zeros, ones, full, arange, linspace;
+
+// Indexing / shape manipulation (indexing.dart).
+export 'src/ops/indexing.dart'
+    show
+        concatenated,
+        stacked,
+        split,
+        splitSections,
+        padded,
+        take,
+        takeAlong,
+        broadcast,
+        MlxArrayManipulation;
+
+// Elementwise math, matmul, softmax family, operators (ops.dart).
+export 'src/ops/ops.dart'
+    show
+        add,
+        subtract,
+        multiply,
+        divide,
+        power,
+        maximum,
+        minimum,
+        matmul,
+        negative,
+        abs,
+        square,
+        sqrt,
+        rsqrt,
+        exp,
+        log,
+        log10,
+        floor,
+        ceil,
+        cos,
+        sin,
+        erf,
+        sigmoid,
+        tanh,
+        real,
+        imag,
+        round,
+        clip,
+        softmax,
+        logSumExp,
+        logSoftmax,
+        which,
+        MlxArrayOperators;
+
+// Reductions and orderings (reduction.dart).
+export 'src/ops/reduction.dart'
+    show
+        sum,
+        mean,
+        max,
+        min,
+        prod,
+        variance,
+        std,
+        argMax,
+        argMin,
+        cumsum,
+        sorted,
+        argSort;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
 
