@@ -1,0 +1,23 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "Module",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "checkpoint_keys": [
+      "blocks.0.lin1.bias",
+      "blocks.0.lin1.weight",
+      "blocks.0.lin2.weight",
+      "blocks.1.lin1.bias",
+      "blocks.1.lin1.weight",
+      "blocks.1.lin2.weight",
+      "norm.bias",
+      "norm.weight"
+    ]
+  },
+  "rtol": 0.0001
+}

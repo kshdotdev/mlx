@@ -5,18 +5,19 @@ import 'dart:typed_data';
 import 'package:mlx/mlx.dart';
 import 'package:test/test.dart';
 
-/// Locates `test/goldens/ops`, whether `dart test` runs from `packages/mlx` or
-/// from the repo root.
-String _goldensDir() {
-  for (final rel in const [
-    'test/goldens/ops',
-    'packages/mlx/test/goldens/ops',
+/// Locates `test/goldens/<subdir>`, whether `dart test` runs from `packages/mlx`
+/// or from the repo root. [subdir] is `ops` (op goldens) or `layers` (nn layer
+/// goldens).
+String _goldensDir(String subdir) {
+  for (final rel in [
+    'test/goldens/$subdir',
+    'packages/mlx/test/goldens/$subdir',
   ]) {
     if (Directory(rel).existsSync()) return rel;
   }
   throw StateError(
-    'Could not find test/goldens/ops from ${Directory.current.path}. '
-    'Regenerate with tools/oracle/gen_op_goldens.py.',
+    'Could not find test/goldens/$subdir from ${Directory.current.path}. '
+    'Regenerate with tools/oracle/gen_op_goldens.py or gen_layer_goldens.py.',
   );
 }
 
@@ -29,9 +30,10 @@ class GoldenCase {
   final Map<String, MlxArray> tensors;
   final Map<String, Object?> _meta;
 
-  /// Loads the golden case [name] (without extension).
-  static GoldenCase load(String name) {
-    final dir = _goldensDir();
+  /// Loads the golden case [name] (without extension) from `test/goldens/ops`
+  /// by default, or another [subdir] (e.g. `layers`).
+  static GoldenCase load(String name, {String subdir = 'ops'}) {
+    final dir = _goldensDir(subdir);
     final tensors = loadSafetensors('$dir/$name.safetensors');
     final metaText = File('$dir/$name.json').readAsStringSync();
     final meta = (jsonDecode(metaText) as Map).cast<String, Object?>();
@@ -64,6 +66,8 @@ class GoldenCase {
   bool boolParam(String key) => _params[key]! as bool;
   List<int> intList(String key) =>
       (_params[key]! as List).map((Object? e) => (e! as num).toInt()).toList();
+  List<String> stringList(String key) =>
+      (_params[key]! as List).map((Object? e) => e! as String).toList();
 
   /// Disposes every loaded tensor.
   void dispose() {

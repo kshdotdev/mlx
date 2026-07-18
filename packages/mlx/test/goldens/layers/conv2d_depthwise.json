@@ -1,0 +1,19 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "Conv2d",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "groups": 4,
+    "in_channels": 4,
+    "kernel_size": 3,
+    "out_channels": 4,
+    "padding": 1,
+    "stride": 1
+  },
+  "rtol": 0.0001
+}

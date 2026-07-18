@@ -1,0 +1,12 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "gelu",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {},
+  "rtol": 1e-05
+}

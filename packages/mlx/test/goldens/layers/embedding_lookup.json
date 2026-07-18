@@ -1,0 +1,15 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "Embedding",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "dims": 16,
+    "num_embeddings": 50
+  },
+  "rtol": 1e-05
+}

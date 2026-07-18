@@ -36,6 +36,9 @@ export 'src/nn/nn.dart';
 // Array creation (creation.dart).
 export 'src/ops/creation.dart' show zeros, ones, full, arange, linspace;
 
+// Channels-last convolutions (convolution.dart).
+export 'src/ops/convolution.dart' show conv1d, conv2d, IntPair, asIntPair;
+
 // Indexing / shape manipulation (indexing.dart).
 export 'src/ops/indexing.dart'
     show

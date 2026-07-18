@@ -3,4 +3,10 @@
 /// 1:1. All layer semantics mirror python `mlx.nn` (the golden oracle).
 library;
 
+export 'activations.dart' show gelu, relu, silu;
+export 'conv.dart' show Conv1d, Conv2d;
+export 'embedding.dart' show Embedding;
+export 'linear.dart' show Linear;
 export 'module.dart' show Module;
+export 'norm.dart' show BatchNorm, LayerNorm;
+export 'rnn.dart' show LSTM;

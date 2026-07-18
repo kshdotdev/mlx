@@ -1,0 +1,20 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "Conv1d",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "dilation": 1,
+    "groups": 32,
+    "in_channels": 32,
+    "kernel_size": 9,
+    "out_channels": 32,
+    "padding": 4,
+    "stride": 1
+  },
+  "rtol": 0.0001
+}

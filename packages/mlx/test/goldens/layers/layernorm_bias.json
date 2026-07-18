@@ -1,0 +1,16 @@
+{
+  "atol": 1e-05,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "LayerNorm",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "bias": true,
+    "dims": 32,
+    "eps": 1e-05
+  },
+  "rtol": 1e-05
+}

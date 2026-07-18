@@ -1,0 +1,19 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "LSTM",
+  "outputs": [
+    "out_0",
+    "out_c",
+    "out_h"
+  ],
+  "params": {
+    "bias": true,
+    "hidden_dims": 32,
+    "input_dims": 16,
+    "step_check": true
+  },
+  "rtol": 0.0001
+}
