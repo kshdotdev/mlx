@@ -62,6 +62,15 @@ export 'src/stt/parakeet/parakeet_conformer.dart'
 export 'src/stt/parakeet/parakeet_audio.dart' show parakeetLogMel;
 export 'src/stt/parakeet/nemo_layers.dart'
     show StackedLstm, RnntPrediction, PredictNetwork, JointNetwork;
+export 'src/stt/parakeet/nemo_decoding.dart' show TdtReductionResult, tdtStep;
+export 'src/stt/parakeet/nemo_alignment.dart'
+    show
+        NemoAlignedToken,
+        NemoAlignedSentence,
+        NemoAlignedResult,
+        NemoAlignmentError,
+        NemoAlignment;
+export 'src/stt/parakeet/parakeet_tokenizer.dart' show ParakeetTokenizer;
 export 'src/stt/parakeet/parakeet_model.dart'
     show ParakeetTdtModel, EncodeResult;
 
