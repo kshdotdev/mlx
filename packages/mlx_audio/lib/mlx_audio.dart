@@ -13,5 +13,19 @@ export 'src/core/generation.dart'
         TranscriptionSegment,
         AlignedToken;
 
+// DSP / log-mel front-end (dsp.dart).
+export 'src/core/dsp.dart'
+    show
+        MelScale,
+        MelNorm,
+        PadMode,
+        hanningWindow,
+        hammingWindow,
+        blackmanWindow,
+        bartlettWindow,
+        melFilters,
+        stft,
+        logMelSpectrogram;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
