@@ -17,5 +17,8 @@ build/
 # Native libraries
 *.dylib
 
+# Logs (e.g. oracle dump output)
+*.log
+
 # macOS
 .DS_Store
