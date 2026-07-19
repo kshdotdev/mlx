@@ -1,3 +1,5 @@
+import 'dart:ffi';
+
 import 'package:ffi/ffi.dart';
 
 import '../core/array.dart';
@@ -6,6 +8,34 @@ import '../ffi/bindings.dart';
 import '../ffi/mlx_bindings.dart';
 
 /// Fast fused kernels from `mlx/c/fast.h`.
+
+/// Rotary positional embedding (`mlx.fast.rope`, python `nn.RoPE`).
+///
+/// Applies RoPE to the last [dims] features of [x]. [traditional] selects the
+/// interleaved (GPT-NeoX-style) rotation used by the Mimi transformer; [base] is
+/// the frequency base (θ, e.g. 10000); [scale] scales positions; [offset] is the
+/// absolute position of the first token (the KV-cache offset when decoding
+/// step-wise). Matches `nn.RoPE(dims, traditional, base)(x, offset=offset)`.
+MlxArray rope(
+  MlxArray x, {
+  required int dims,
+  bool traditional = false,
+  required double base,
+  double scale = 1.0,
+  int offset = 0,
+}) {
+  final freqs = b.mlx_array_new(); // no explicit freqs.
+  return using((Arena arena) {
+    final basePtr = arena<mlx_optional_float>()
+      ..ref.value = base
+      ..ref.has_value = true;
+    return MlxArray.fromOp(
+      'rope',
+      (res) => b.mlx_fast_rope(res, x.native, dims, traditional, basePtr.ref,
+          scale, offset, freqs, defaultStream.native),
+    );
+  });
+}
 
 /// Scaled dot-product attention.
 ///

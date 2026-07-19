@@ -24,13 +24,14 @@ export 'src/core/stream.dart' show MlxStream, defaultStream, defaultCpuStream;
 
 // Fast fused kernels (fast.h).
 export 'src/fast/fast.dart'
-    show scaledDotProductAttention, fastLayerNorm, fastRmsNorm;
+    show scaledDotProductAttention, fastLayerNorm, fastRmsNorm, rope;
 
 // Real-input FFT (fft.h).
 export 'src/fft/fft.dart' show rfft, irfft;
 
 // Random sampling (random.h).
-export 'src/random/random.dart' show randomKey, categorical;
+export 'src/random/random.dart'
+    show randomKey, categorical, randomSeed, randomNormal;
 
 // Safetensors loading (io.h).
 export 'src/io/safetensors.dart' show loadSafetensors;
@@ -39,10 +40,12 @@ export 'src/io/safetensors.dart' show loadSafetensors;
 export 'src/nn/nn.dart';
 
 // Array creation (creation.dart).
-export 'src/ops/creation.dart' show zeros, ones, full, arange, linspace;
+export 'src/ops/creation.dart'
+    show zeros, ones, full, arange, linspace, eye, tiled, repeated;
 
 // Channels-last convolutions (convolution.dart).
-export 'src/ops/convolution.dart' show conv1d, conv2d, IntPair, asIntPair;
+export 'src/ops/convolution.dart'
+    show conv1d, conv2d, convTranspose1d, IntPair, asIntPair;
 
 // Indexing / shape manipulation (indexing.dart).
 export 'src/ops/indexing.dart'

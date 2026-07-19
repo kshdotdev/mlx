@@ -3,7 +3,8 @@
 /// 1:1. All layer semantics mirror python `mlx.nn` (the golden oracle).
 library;
 
-export 'activations.dart' show gelu, relu, silu;
+export 'activations.dart' show elu, gelu, geluApprox, relu, silu;
+export 'cache.dart' show KvCacheSimple;
 export 'conv.dart' show Conv1d, Conv2d;
 export 'embedding.dart' show Embedding;
 export 'linear.dart' show Linear;

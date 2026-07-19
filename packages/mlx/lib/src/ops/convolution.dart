@@ -33,6 +33,26 @@ MlxArray conv1d(
           dilation, groups, defaultStream.native),
     );
 
+/// 1-D transposed convolution over a channels-last input `[N, L, Cin]` with
+/// weight `[Cout, K, Cin/groups]` (python `mlx.conv_transpose1d`). The v0.31-era
+/// C op takes `stride`, `padding`, `dilation`, `output_padding` and `groups`;
+/// `groups > 1` is supported natively (depthwise transposed conv uses
+/// `groups == Cin == Cout` with weight `[Cout, K, 1]`).
+MlxArray convTranspose1d(
+  MlxArray input,
+  MlxArray weight, {
+  int stride = 1,
+  int padding = 0,
+  int dilation = 1,
+  int outputPadding = 0,
+  int groups = 1,
+}) =>
+    MlxArray.fromOp(
+      'convTranspose1d',
+      (res) => b.mlx_conv_transpose1d(res, input.native, weight.native, stride,
+          padding, dilation, outputPadding, groups, defaultStream.native),
+    );
+
 /// 2-D convolution over a channels-last input `[N, H, W, Cin]` with weight
 /// `[Cout, KH, KW, Cin/groups]`. Spatial args are `(h, w)` pairs.
 MlxArray conv2d(

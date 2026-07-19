@@ -47,6 +47,38 @@ MlxArray full(List<int> shape, num value, {DType dtype = DType.float32}) {
   }
 }
 
+/// Returns an `[n, m]` identity-like matrix with ones on the [k]-th diagonal
+/// (default the main diagonal) and zeros elsewhere. [m] defaults to [n].
+/// Mirrors `mx.eye(n, m, k, dtype)`.
+MlxArray eye(int n, {int? m, int k = 0, DType dtype = DType.float32}) =>
+    MlxArray.fromOp(
+      'eye',
+      (res) => b.mlx_eye(
+          res, n, m ?? n, k, dtype.toNativeEnum(), defaultStream.native),
+    );
+
+/// Constructs an array by tiling [a] by [reps] along each axis (python
+/// `mx.tile`). [reps] length should match (or broadcast against) `a.ndim`.
+MlxArray tiled(MlxArray a, List<int> reps) => using((Arena arena) {
+      final repsPtr = intVec(arena, reps);
+      return MlxArray.fromOp(
+        'tiled',
+        (res) => b.mlx_tile(
+            res, a.native, repsPtr, reps.length, defaultStream.native),
+      );
+    });
+
+/// Repeats [a] [count] times along [axis] (python `mx.repeat`, mlx-swift
+/// `repeated`). Each element (slice) is duplicated in place, not the whole array
+/// (that is [tiled]).
+MlxArray repeated(MlxArray a, int count, {int axis = 0}) {
+  final ax = normalizeAxis(axis, a.ndim);
+  return MlxArray.fromOp(
+    'repeated',
+    (res) => b.mlx_repeat_axis(res, a.native, count, ax, defaultStream.native),
+  );
+}
+
 /// Returns evenly spaced values in the half-open interval `[start, stop)` with
 /// spacing [step].
 MlxArray arange(

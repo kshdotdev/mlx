@@ -1,0 +1,16 @@
+{
+  "atol": 1e-05,
+  "inputs": [],
+  "op": "randomNormal",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "seed": 42,
+    "shape": [
+      2,
+      3
+    ]
+  },
+  "rtol": 1e-05
+}

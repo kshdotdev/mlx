@@ -56,6 +56,11 @@ functions:
     # Convolutions (channels-last) for the nn Conv1d/Conv2d layers (Phase 3).
     - 'mlx_conv1d'
     - 'mlx_conv2d'
+    # Transposed convolution (TTS / Mimi decoder upsampling).
+    - 'mlx_conv_transpose1d'
+    # Identity/eye + tile for the Mimi depthwise block-diagonal emulation.
+    - 'mlx_eye'
+    - 'mlx_tile'
     - 'mlx_reshape.*'
     - 'mlx_transpose.*'
     - 'mlx_swapaxes.*'
@@ -133,6 +138,9 @@ functions:
     # Random: key constructor + categorical sampling (Whisper decode sampling).
     - 'mlx_random_key'
     - 'mlx_random_categorical.*'
+    # Random: global seed + gaussian sampling (TTS noise / parity goldens).
+    - 'mlx_random_normal'
+    - 'mlx_random_seed'
   exclude:
     # These use __fp16 / __bf16 / _Complex element accessors that ffigen cannot
     # map to a Dart type. Host readback goes through float32 (astype) instead.

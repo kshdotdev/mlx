@@ -1,0 +1,17 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "rope",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "base": 10000.0,
+    "dims": 16,
+    "offset": 3,
+    "traditional": true
+  },
+  "rtol": 0.0001
+}

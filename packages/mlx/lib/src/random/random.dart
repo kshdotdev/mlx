@@ -1,10 +1,43 @@
+import 'package:ffi/ffi.dart';
+
 import '../core/array.dart';
+import '../core/dtype.dart';
 import '../core/stream.dart';
 import '../ffi/bindings.dart';
 import '../ffi/mlx_bindings.dart';
 import '../ops/util.dart';
 
 /// Random number ops from `mlx/c/random.h`.
+
+/// Seeds MLX's global (implicit) PRNG state with [seed] (`mx.random.seed`).
+///
+/// The global generator is a counter-based Threefry stream that is deterministic
+/// across bindings of the same MLX core version: after `randomSeed(s)` the
+/// key-less [randomNormal] / `categorical` draws reproduce the exact values that
+/// `mx.random.seed(s)` produces in python MLX.
+void randomSeed(int seed) => b.mlx_random_seed(seed);
+
+/// Samples a normal (Gaussian) array of [shape] with mean [loc] and standard
+/// deviation [scale] (`mx.random.normal`). When [key] is null the draw advances
+/// MLX's global state (see [randomSeed]); pass an explicit [key] (see
+/// [randomKey]) for a reproducible, side-effect-free stream.
+MlxArray randomNormal(
+  List<int> shape, {
+  DType dtype = DType.float32,
+  double loc = 0,
+  double scale = 1,
+  MlxArray? key,
+}) {
+  final mlx_array keyArr = key == null ? b.mlx_array_new() : key.native;
+  return using((Arena arena) {
+    final shapePtr = intVec(arena, shape);
+    return MlxArray.fromOp(
+      'randomNormal',
+      (res) => b.mlx_random_normal(res, shapePtr, shape.length,
+          dtype.toNativeEnum(), loc, scale, keyArr, defaultStream.native),
+    );
+  });
+}
 
 /// Returns a PRNG key array seeded with [seed].
 ///

@@ -88,14 +88,18 @@ List<MlxArray> splitSections(MlxArray a, List<int> indices, {int axis = 0}) {
   });
 }
 
-/// Pads [a] with [low] / [high] elements on each of [axes] (default: all axes),
-/// filling with the constant [value]. The C API only supports a constant fill.
+/// Pads [a] with [low] / [high] elements on each of [axes] (default: all axes).
+///
+/// [mode] selects the fill: `'constant'` (default) pads with [value];
+/// `'edge'` replicates the border element (edge/replicate padding, used by the
+/// Mimi streaming convs). [value] is ignored for `'edge'`.
 MlxArray padded(
   MlxArray a, {
   required List<int> low,
   required List<int> high,
   num value = 0,
   List<int>? axes,
+  String mode = 'constant',
 }) {
   final ax = axes ?? List<int>.generate(a.ndim, (i) => i);
   final scalar = MlxArray.scalar(value, a.dtype);
@@ -104,7 +108,7 @@ MlxArray padded(
       final axesPtr = intVec(arena, ax);
       final lowPtr = intVec(arena, low);
       final highPtr = intVec(arena, high);
-      final modePtr = 'constant'.toNativeUtf8(allocator: arena);
+      final modePtr = mode.toNativeUtf8(allocator: arena);
       return MlxArray.fromOp(
         'padded',
         (res) => b.mlx_pad(res, a.native, axesPtr, ax.length, lowPtr, low.length,

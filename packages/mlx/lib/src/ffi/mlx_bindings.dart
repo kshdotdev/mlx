@@ -4235,6 +4235,61 @@ class MlxBindings {
         )
       >();
 
+  int mlx_conv_transpose1d(
+    ffi.Pointer<mlx_array> res,
+    mlx_array input,
+    mlx_array weight,
+    int stride,
+    int padding,
+    int dilation,
+    int output_padding,
+    int groups,
+    mlx_stream s,
+  ) {
+    return _mlx_conv_transpose1d(
+      res,
+      input,
+      weight,
+      stride,
+      padding,
+      dilation,
+      output_padding,
+      groups,
+      s,
+    );
+  }
+
+  late final _mlx_conv_transpose1dPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            mlx_array,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            mlx_stream,
+          )
+        >
+      >('mlx_conv_transpose1d');
+  late final _mlx_conv_transpose1d = _mlx_conv_transpose1dPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          mlx_array,
+          int,
+          int,
+          int,
+          int,
+          int,
+          mlx_stream,
+        )
+      >();
+
   int mlx_cos(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {
     return _mlx_cos(res, a, s);
   }
@@ -4503,6 +4558,35 @@ class MlxBindings {
   late final _mlx_expm1 = _mlx_expm1Ptr
       .asFunction<
         int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
+      >();
+
+  int mlx_eye(
+    ffi.Pointer<mlx_array> res,
+    int n,
+    int m,
+    int k,
+    mlx_dtype_ dtype,
+    mlx_stream s,
+  ) {
+    return _mlx_eye(res, n, m, k, dtype.value, s);
+  }
+
+  late final _mlx_eyePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            ffi.Int,
+            ffi.Int,
+            ffi.Int,
+            ffi.UnsignedInt,
+            mlx_stream,
+          )
+        >
+      >('mlx_eye');
+  late final _mlx_eye = _mlx_eyePtr
+      .asFunction<
+        int Function(ffi.Pointer<mlx_array>, int, int, int, int, mlx_stream)
       >();
 
   int mlx_flatten(
@@ -7077,6 +7161,39 @@ class MlxBindings {
         int Function(ffi.Pointer<mlx_array>, mlx_array, mlx_stream)
       >();
 
+  int mlx_tile(
+    ffi.Pointer<mlx_array> res,
+    mlx_array arr,
+    ffi.Pointer<ffi.Int> reps,
+    int reps_num,
+    mlx_stream s,
+  ) {
+    return _mlx_tile(res, arr, reps, reps_num, s);
+  }
+
+  late final _mlx_tilePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            ffi.Pointer<ffi.Int>,
+            ffi.Size,
+            mlx_stream,
+          )
+        >
+      >('mlx_tile');
+  late final _mlx_tile = _mlx_tilePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          ffi.Pointer<ffi.Int>,
+          int,
+          mlx_stream,
+        )
+      >();
+
   int mlx_transpose_axes(
     ffi.Pointer<mlx_array> res,
     mlx_array a,
@@ -7511,6 +7628,68 @@ class MlxBindings {
       >('mlx_random_key');
   late final _mlx_random_key = _mlx_random_keyPtr
       .asFunction<int Function(ffi.Pointer<mlx_array>, int)>();
+
+  int mlx_random_normal(
+    ffi.Pointer<mlx_array> res,
+    ffi.Pointer<ffi.Int> shape,
+    int shape_num,
+    mlx_dtype_ dtype,
+    double loc,
+    double scale,
+    mlx_array key,
+    mlx_stream s,
+  ) {
+    return _mlx_random_normal(
+      res,
+      shape,
+      shape_num,
+      dtype.value,
+      loc,
+      scale,
+      key,
+      s,
+    );
+  }
+
+  late final _mlx_random_normalPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            ffi.Pointer<ffi.Int>,
+            ffi.Size,
+            ffi.UnsignedInt,
+            ffi.Float,
+            ffi.Float,
+            mlx_array,
+            mlx_stream,
+          )
+        >
+      >('mlx_random_normal');
+  late final _mlx_random_normal = _mlx_random_normalPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          ffi.Pointer<ffi.Int>,
+          int,
+          int,
+          double,
+          double,
+          mlx_array,
+          mlx_stream,
+        )
+      >();
+
+  int mlx_random_seed(int seed) {
+    return _mlx_random_seed(seed);
+  }
+
+  late final _mlx_random_seedPtr =
+      _lookup<ffi.NativeFunction<ffi.Int Function(ffi.Uint64)>>(
+        'mlx_random_seed',
+      );
+  late final _mlx_random_seed = _mlx_random_seedPtr
+      .asFunction<int Function(int)>();
 
   /// @{
   int mlx_async_eval(mlx_vector_array outputs) {
