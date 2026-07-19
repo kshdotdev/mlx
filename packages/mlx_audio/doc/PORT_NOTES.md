@@ -100,3 +100,78 @@ addition** over the Swift/python CLIs, which have no seed. MLX's RNG draws are
 bit-identical across bindings of the same core version, so a fixed seed makes a
 whole text→audio run reproducible. This is what lets the seeded oracle-parity
 and round-trip tests exist.
+
+---
+
+# Quantized checkpoint loading (Q2) — port notes
+
+## Q1. Construction-time selection, NOT a post-construction registry swap
+
+The Swift/python flow quantizes AFTER building the float model:
+`quantize(model:) { path, _ in sanitized["\(path).scales"] != nil ? … }`
+walks the module tree and swaps each gated `Linear`/`Embedding` for its
+quantized kind in the registry (ParakeetModel.swift:1023-1031).
+
+This port does the SAME decision at **construction time** instead. A
+`QuantizationContext` (packages/mlx `nn/quantization_config.dart`) is threaded
+through every model constructor; each dense/embedding layer is built as either
+`Linear`/`Embedding` or `QuantizedLinear`/`QuantizedEmbedding` up front via
+`ctx.makeLinear(path, …)` / `ctx.makeEmbedding(path, …)`.
+
+Why the divergence-of-mechanism: this port's layers expose their sublayers as
+**typed `LinearLike`/`EmbeddingLike` fields/getters** (`childOf('q_proj')! as
+LinearLike`). A post-construction registry swap would rebind the registry entry
+but leave any already-read typed reference pointing at the discarded float
+layer — a stale reference, and (since `QuantizedLinear` is not a `Linear`) a
+cast failure the instant the getter runs. Deciding at construction keeps the
+**same observable semantics** — identical gate (`<path>.scales` present in the
+sanitized weights), identical per-layer resolve (`PerLayerQuantization`), non-
+Linear/Embedding layers untouched — with no stale references. `LinearLike` /
+`EmbeddingLike` are the shared callable supertypes that let one typed field
+hold either kind (python `mlx.nn` likewise keeps `QuantizedLinear` independent
+of `Linear`; the common base is this port's mechanism).
+
+Consequences threaded through both loaders: weights are loaded + sanitized
+**before** construction (the `.scales` gate needs them), then the context is
+built (`QuantizationContext.fromWeights`), then the model is constructed, then
+`validateQuantizedWeights` runs (actionable pre-bind check), then the strict
+`update` binds the packed keys. `quantizeModel` (the structural post-hoc swap)
+stays in packages/mlx for the machinery test only — the models never use it.
+
+## Q2. Quantized Whisper is OUR EXTENSION (no upstream Swift Whisper quant path)
+
+Upstream `mlx-audio-swift` has **no** quantized Whisper loader. This port adds
+one: `whisper_config.dart` parses the compact mlx-whisper `quantization:
+{bits, group_size}` block (no `mode` → affine default; the `quantization_config`
+alias is accepted per the Swift's Cohere pattern), and `whisper_model.dart`
+loads `mlx-community/whisper-tiny-mlx-4bit` (4-bit, group_size 64) through the
+`QuantizationContext`. The tied vocab projection routes through
+`QuantizedEmbedding.asLinear` **when `embed_tokens` is quantized**; that real
+repo keeps the tied table f16 (only the attention/MLP Linears are packed), so
+the real e2e exercises the float tied-head branch — the `asLinear` branch is
+covered by a synthetic-context unit test + the Q1 `QuantizedEmbedding` golden.
+
+Whisper 4-bit e2e oracle = python **mlx-whisper** on the SAME quantized repo,
+but via the **low-level single-30 s-window greedy decode**
+(`decoding.decode(..., without_timestamps=True, temperature=0)`) — NOT the
+high-level `transcribe()`. Evidence for the distinction (root-caused during Q2):
+`transcribe()` re-windows per emitted segment and runs the timestamp rules, so
+its 6-9 s segment decodes from a window starting at ~6 s and picks "use", while
+this port (faithful to the Swift `WhisperModel`) decodes the whole clip in ONE
+30 s window and picks "used". The single-window low-level decode reproduces the
+port's transcript **byte-for-byte** ("used", "rust. Because", ", I think"),
+proving the quantized numerics are exact (identical mlx core 0.31.1 kernels on
+both sides) and the earlier one-token gap was a windowing artifact, not a
+kernel-order divergence. So the e2e asserts normalized-EXACT against the
+single-window oracle (no bound-widening needed).
+
+## Q3. Parakeet quant is Swift-faithful; no real checkpoint exists yet
+
+`parakeet_config.dart` ports `ParakeetQuantizationConfig`
+(ParakeetModel.swift:1163-1195): the standard interleaved parse, else the flat
+`{group_size, bits}` fallback (both via `PerLayerQuantization.fromJson`). The
+post-load dtype cast stays float-only — packed `uint32` weights pass through
+untouched. No upstream quantized Parakeet checkpoint exists, so the proof is a
+**synthetic 4-bit fixture** (`tools/oracle/gen_parakeet_4bit_fixture.py`:
+`nn.quantize` over the committed float `tdt_fixture`), and a real-checkpoint e2e
+is deferred until one ships (noted in the README).

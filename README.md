@@ -25,8 +25,9 @@ text-to-speech, end-to-end.**
 - **Parakeet-TDT** loads the real `mlx-community/parakeet-tdt-0.6b-v2`
   checkpoint (log-mel front-end → Conformer encoder → RNN-T predict/joint → TDT
   greedy decode) and transcribes audio.
-- **Whisper** loads `openai/whisper-*` (HuggingFace layout, fp32) and
+- **Whisper** loads `openai/whisper-*` (HuggingFace layout, fp32),
   `mlx-community/whisper-*-fp16` (OpenAI/mlx-whisper layout, fp16 safetensors),
+  and **quantized** `mlx-community/whisper-*-mlx-{4,8}bit` (packed safetensors),
   with a mel front-end → encoder → greedy KV-cache decode and >30 s tiled
   chunking. Weight-only mlx-community repos (no `tokenizer.json`) get their
   tokenizer from the sibling `openai/whisper-*` repo automatically, chosen by
@@ -43,6 +44,19 @@ text-to-speech, end-to-end.**
 
 The STT models match the Swift reference CLI transcript on the 16 kHz fixtures
 and stay within a 2% word error rate on resampled audio (see the `e2e` suites).
+
+### Quantized-checkpoint support
+
+Group-wise affine quantization (packed `uint32` `.weight` + `.scales`/`.biases`,
+selected per layer by a `.scales` companion in the checkpoint) is wired into the
+model loaders via a construction-time `QuantizationContext` (see
+`doc/PORT_NOTES.md` for the mechanism vs. the Swift's post-load swap).
+
+| Model | Quantized loading | Proof |
+| --- | --- | --- |
+| **Whisper** (4-/8-bit) | ✅ (our extension — no upstream Swift path) | `mlx-community/whisper-tiny-mlx-4bit` transcribes false-turn.wav with a transcript **identical** to the python `mlx-whisper` oracle (weights-tagged e2e) |
+| **Parakeet-TDT** | ✅ infra-ready (Swift-faithful) | synthetic 4-bit fixture: strict packed bind + encoder/decode goldens vs. parakeet-mlx; a real-checkpoint e2e is deferred until an upstream quantized Parakeet ships |
+| **PocketTTS** | ❌ unsupported | a quantized repo is rejected up front with an actionable error pointing at the fp `mlx-community/pocket-tts` |
 
 ## Quick start
 
@@ -114,9 +128,11 @@ writeWavFloat32('hello.wav', out.samples, out.sampleRate);
 **Caveats.** PocketTTS loads fp32/bf16 `.safetensors` only. The **quantized**
 `mlx-community/pocket-tts-{4bit,8bit}` repos are **unsupported** — they store
 packed (`.weight` `uint32` + `.scales`/`.biases`) tensors and a `quantization`
-config block; this port builds dense layers and binds weights strictly, so a
-quantized repo is rejected at load. Building quantization support is out of
-scope for now (dequantizing to fp32 up front would be the smallest addition).
+config block. `TTS.loadModel` detects that block and **rejects it up front** with
+an actionable error pointing at the fp `mlx-community/pocket-tts` (rather than
+failing deep in the load). Quantized loading is implemented for the STT families
+(Whisper, Parakeet) — see the support matrix above; extending it to PocketTTS is
+out of scope for now.
 
 ## Tests
 
