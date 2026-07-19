@@ -4392,6 +4392,65 @@ class MlxBindings {
         )
       >();
 
+  int mlx_dequantize(
+    ffi.Pointer<mlx_array> res,
+    mlx_array w,
+    mlx_array scales,
+    mlx_array biases,
+    mlx_optional_int group_size,
+    mlx_optional_int bits,
+    ffi.Pointer<ffi.Char> mode,
+    mlx_array global_scale,
+    mlx_optional_dtype dtype,
+    mlx_stream s,
+  ) {
+    return _mlx_dequantize(
+      res,
+      w,
+      scales,
+      biases,
+      group_size,
+      bits,
+      mode,
+      global_scale,
+      dtype,
+      s,
+    );
+  }
+
+  late final _mlx_dequantizePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            mlx_array,
+            mlx_array,
+            mlx_optional_int,
+            mlx_optional_int,
+            ffi.Pointer<ffi.Char>,
+            mlx_array,
+            mlx_optional_dtype,
+            mlx_stream,
+          )
+        >
+      >('mlx_dequantize');
+  late final _mlx_dequantize = _mlx_dequantizePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          mlx_array,
+          mlx_array,
+          mlx_optional_int,
+          mlx_optional_int,
+          ffi.Pointer<ffi.Char>,
+          mlx_array,
+          mlx_optional_dtype,
+          mlx_stream,
+        )
+      >();
+
   int mlx_divide(
     ffi.Pointer<mlx_array> res,
     mlx_array a,
@@ -6055,6 +6114,104 @@ class MlxBindings {
   late final _mlx_prod = _mlx_prodPtr
       .asFunction<
         int Function(ffi.Pointer<mlx_array>, mlx_array, bool, mlx_stream)
+      >();
+
+  int mlx_quantize(
+    ffi.Pointer<mlx_vector_array> res,
+    mlx_array w,
+    mlx_optional_int group_size,
+    mlx_optional_int bits,
+    ffi.Pointer<ffi.Char> mode,
+    mlx_array global_scale,
+    mlx_stream s,
+  ) {
+    return _mlx_quantize(res, w, group_size, bits, mode, global_scale, s);
+  }
+
+  late final _mlx_quantizePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_vector_array>,
+            mlx_array,
+            mlx_optional_int,
+            mlx_optional_int,
+            ffi.Pointer<ffi.Char>,
+            mlx_array,
+            mlx_stream,
+          )
+        >
+      >('mlx_quantize');
+  late final _mlx_quantize = _mlx_quantizePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_vector_array>,
+          mlx_array,
+          mlx_optional_int,
+          mlx_optional_int,
+          ffi.Pointer<ffi.Char>,
+          mlx_array,
+          mlx_stream,
+        )
+      >();
+
+  int mlx_quantized_matmul(
+    ffi.Pointer<mlx_array> res,
+    mlx_array x,
+    mlx_array w,
+    mlx_array scales,
+    mlx_array biases,
+    bool transpose,
+    mlx_optional_int group_size,
+    mlx_optional_int bits,
+    ffi.Pointer<ffi.Char> mode,
+    mlx_stream s,
+  ) {
+    return _mlx_quantized_matmul(
+      res,
+      x,
+      w,
+      scales,
+      biases,
+      transpose,
+      group_size,
+      bits,
+      mode,
+      s,
+    );
+  }
+
+  late final _mlx_quantized_matmulPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<mlx_array>,
+            mlx_array,
+            mlx_array,
+            mlx_array,
+            mlx_array,
+            ffi.Bool,
+            mlx_optional_int,
+            mlx_optional_int,
+            ffi.Pointer<ffi.Char>,
+            mlx_stream,
+          )
+        >
+      >('mlx_quantized_matmul');
+  late final _mlx_quantized_matmul = _mlx_quantized_matmulPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<mlx_array>,
+          mlx_array,
+          mlx_array,
+          mlx_array,
+          mlx_array,
+          bool,
+          mlx_optional_int,
+          mlx_optional_int,
+          ffi.Pointer<ffi.Char>,
+          mlx_stream,
+        )
       >();
 
   int mlx_real(ffi.Pointer<mlx_array> res, mlx_array a, mlx_stream s) {

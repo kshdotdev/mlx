@@ -46,6 +46,12 @@ functions:
     - 'mlx_version'
     - 'mlx_set_error_handler'
     - 'mlxc_.*'
+    # Quantization ops (Q1): quantize / dequantize / quantized_matmul. These
+    # take the by-value mlx_optional_int / mlx_optional_dtype structs (already
+    # emitted via mlx_gather_qmm) and produce the packed uint32 4/8-bit weights.
+    - 'mlx_quantize'
+    - 'mlx_dequantize'
+    - 'mlx_quantized_matmul'
     # Op families used by Phases 2-3 (generous within the families below).
     - 'mlx_add.*'
     - 'mlx_subtract.*'
