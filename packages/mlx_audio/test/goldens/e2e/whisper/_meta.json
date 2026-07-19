@@ -1,0 +1,28 @@
+{
+  "description": "L4 Whisper transcript goldens from the Swift reference CLI (mlx-audio-swift-stt, --format json, explicit --language per file).",
+  "model": "openai/whisper-tiny",
+  "swift_repo_commit": "542fffacb3be8de47024b3b54888f71d72d46d30",
+  "cli": "mlx-audio-swift-stt",
+  "generated_by": "tools/oracle_swift/dump_whisper_transcripts.sh",
+  "tiled_seconds": 45,
+  "languages": {
+    "false-turn": "en",
+    "multi_speaker": "en",
+    "intention": "en",
+    "conversational_a": "en",
+    "conversational_fr": "fr",
+    "noisy_audio": "en",
+    "noisy_audio_target": "en",
+    "false-turn-45s": "en"
+  },
+  "files": [
+    "false-turn.json",
+    "multi_speaker.json",
+    "intention.json",
+    "conversational_a.json",
+    "conversational_fr.json",
+    "noisy_audio.json",
+    "noisy_audio_target.json",
+    "false-turn-45s.json"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "prompt_tokens" : 4,
+  "peak_memory_usage" : 0.31330351200000001,
+  "segments" : [
+    {
+      "text" : "Coffee's story likely begins in Ethiopia, where legend tells of a goat herder named Coldie, who notices goats became energetic after eating red berries from a particular bush. Curious, he tried them himself and felt invigorated.",
+      "start" : 0,
+      "end" : 13.258687500000001,
+      "duration" : 13.258687500000001
+    }
+  ],
+  "language" : "en",
+  "generation_tokens" : 47,
+  "prompt_tps" : 43.614284878695514,
+  "generation_tps" : 512.46784732467233,
+  "total_tokens" : 51,
+  "total_time" : 0.091713070869445801,
+  "text" : "Coffee's story likely begins in Ethiopia, where legend tells of a goat herder named Coldie, who notices goats became energetic after eating red berries from a particular bush. Curious, he tried them himself and felt invigorated."
+}

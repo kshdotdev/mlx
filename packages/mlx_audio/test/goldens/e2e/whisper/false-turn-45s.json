@@ -1,0 +1,25 @@
+{
+  "prompt_tps" : 19.126587318438986,
+  "segments" : [
+    {
+      "text" : "I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now",
+      "duration" : 30,
+      "start" : 0,
+      "end" : 30
+    },
+    {
+      "start" : 30,
+      "duration" : 15,
+      "end" : 45,
+      "text" : "I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap, but now I need to know how to properly clean a cast iron skillet to avoid rust."
+    }
+  ],
+  "total_time" : 0.4182659387588501,
+  "prompt_tokens" : 8,
+  "generation_tps" : 368.1868058799505,
+  "peak_memory_usage" : 0.31405717599999999,
+  "generation_tokens" : 154,
+  "text" : "I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap, but now I need to know how to properly clean a cast iron skillet to avoid rust.",
+  "language" : "en",
+  "total_tokens" : 162
+}

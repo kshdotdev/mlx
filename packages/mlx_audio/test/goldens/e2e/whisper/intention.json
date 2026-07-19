@@ -1,0 +1,19 @@
+{
+  "peak_memory_usage" : 0.31141935199999998,
+  "total_time" : 0.03475797176361084,
+  "language" : "en",
+  "segments" : [
+    {
+      "start" : 0,
+      "text" : "Intention.",
+      "end" : 1.52,
+      "duration" : 1.52
+    }
+  ],
+  "text" : "Intention.",
+  "prompt_tokens" : 4,
+  "generation_tokens" : 3,
+  "total_tokens" : 7,
+  "generation_tps" : 86.311135195201174,
+  "prompt_tps" : 115.08151359360156
+}

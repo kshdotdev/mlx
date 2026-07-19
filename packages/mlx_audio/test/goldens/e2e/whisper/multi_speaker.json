@@ -1,0 +1,19 @@
+{
+  "prompt_tokens" : 4,
+  "generation_tps" : 657.95500904525159,
+  "total_tokens" : 97,
+  "segments" : [
+    {
+      "text" : "Hello? Hello? Oh, hello. I didn't know you were there. I needed to say. I heard of these. This is Diane in New Jersey. And I'm Sheila M. Texas originally from Chicago. Oh, I'm originally from Chicago also. I'm in New Jersey now though. Well, there's not much difference. At least, they all call me a Yankee down here. So, I don't hear that New Jersey now.",
+      "end" : 30,
+      "start" : 0,
+      "duration" : 30
+    }
+  ],
+  "generation_tokens" : 93,
+  "total_time" : 0.14134705066680908,
+  "text" : "Hello? Hello? Oh, hello. I didn't know you were there. I needed to say. I heard of these. This is Diane in New Jersey. And I'm Sheila M. Texas originally from Chicago. Oh, I'm originally from Chicago also. I'm in New Jersey now though. Well, there's not much difference. At least, they all call me a Yankee down here. So, I don't hear that New Jersey now.",
+  "peak_memory_usage" : 0.311173588,
+  "language" : "en",
+  "prompt_tps" : 28.299140173989315
+}

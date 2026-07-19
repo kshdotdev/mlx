@@ -1,0 +1,19 @@
+{
+  "segments" : [
+    {
+      "duration" : 10,
+      "end" : 10,
+      "text" : "He wrote many books about these adventures too. One of the books I read of his quite a few years ago now was that the Maldives Mystery",
+      "start" : 0
+    }
+  ],
+  "prompt_tps" : 27.42901238352384,
+  "text" : "He wrote many books about these adventures too. One of the books I read of his quite a few years ago now was that the Maldives Mystery",
+  "generation_tps" : 205.7175928764288,
+  "total_time" : 0.14583098888397217,
+  "prompt_tokens" : 4,
+  "total_tokens" : 34,
+  "peak_memory_usage" : 0.31376226400000001,
+  "generation_tokens" : 30,
+  "language" : "en"
+}

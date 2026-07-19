@@ -1,0 +1,19 @@
+{
+  "prompt_tokens" : 4,
+  "generation_tokens" : 33,
+  "prompt_tps" : 36.097462108050017,
+  "generation_tps" : 297.80406239141263,
+  "segments" : [
+    {
+      "duration" : 6.9486249999999998,
+      "start" : 0,
+      "end" : 6.9486249999999998,
+      "text" : "J'ai toujours cru qu'un étrange voleur joyeux, manger rapidement 5 gatoz exquis, près du vieux-faire."
+    }
+  ],
+  "total_time" : 0.11081111431121826,
+  "peak_memory_usage" : 0.31230408799999998,
+  "language" : "fr",
+  "total_tokens" : 37,
+  "text" : "J'ai toujours cru qu'un étrange voleur joyeux, manger rapidement 5 gatoz exquis, près du vieux-faire."
+}

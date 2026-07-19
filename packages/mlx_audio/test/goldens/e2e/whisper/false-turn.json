@@ -1,0 +1,19 @@
+{
+  "generation_tps" : 342.11411853751514,
+  "peak_memory_usage" : 0.31182895199999999,
+  "prompt_tokens" : 4,
+  "total_tokens" : 38,
+  "segments" : [
+    {
+      "start" : 0,
+      "text" : "I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now",
+      "duration" : 10.1578125,
+      "end" : 10.1578125
+    }
+  ],
+  "total_time" : 0.09938204288482666,
+  "prompt_tps" : 40.248719827942956,
+  "generation_tokens" : 34,
+  "text" : "I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried, I think I used the wrong kind of soap and now",
+  "language" : "en"
+}
