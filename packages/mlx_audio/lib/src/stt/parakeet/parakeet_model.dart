@@ -47,16 +47,22 @@ class EncodeResult {
 /// A Parakeet-TDT model: log-mel preprocess → Conformer encoder → RNN-T predict
 /// + joint networks. Construct via [fromDirectory].
 class ParakeetTdtModel extends Module implements SttModel {
-  ParakeetTdtModel._(ParakeetTdtConfig config, this.computeDtype)
-      : preprocessConfig = config.preprocessor,
+  ParakeetTdtModel._(
+    ParakeetTdtConfig config,
+    this.computeDtype, {
+    QuantizationContext quant = QuantizationContext.none,
+  })  : preprocessConfig = config.preprocessor,
         encoderConfig = config.encoder,
         vocabulary = config.joint.vocabulary,
         durations = config.decoding.durations,
         maxSymbols = config.decoding.greedy?.maxSymbols,
         blankTokenId = config.joint.vocabulary.length {
-    child('encoder', ConformerEncoder(config.encoder));
-    child('decoder', PredictNetwork(config.decoder));
-    final joint = child('joint', JointNetwork(config.joint));
+    child('encoder',
+        ConformerEncoder(config.encoder, quant: quant, path: 'encoder'));
+    child('decoder',
+        PredictNetwork(config.decoder, quant: quant, path: 'decoder'));
+    final joint = child(
+        'joint', JointNetwork(config.joint, quant: quant, path: 'joint'));
 
     // blankTokenId = vocabulary.count (NeMo convention); num_classes must agree.
     if (config.joint.numClasses != vocabulary.length) {
@@ -114,7 +120,6 @@ class ParakeetTdtModel extends Module implements SttModel {
     final configText =
         await File('${dir.path}/config.json').readAsString();
     final config = ParakeetTdtConfig.parse(configText);
-    final model = ParakeetTdtModel._(config, computeDtype);
 
     // Merge every *.safetensors shard (later shards win on key collision).
     final shards = dir
@@ -143,6 +148,15 @@ class ParakeetTdtModel extends Module implements SttModel {
       }
       sanitized[remapped] = entry.value;
     }
+
+    // Quantized checkpoints (Swift-faithful path): the `.scales` presence in the
+    // REMAPPED map is the per-layer quantize gate, so the context must exist
+    // before construction (construction-time selection, not a post-load swap).
+    final quant = config.isQuantized
+        ? QuantizationContext.fromWeights(sanitized, config: config.quantization)
+        : QuantizationContext.none;
+    final model = ParakeetTdtModel._(config, computeDtype, quant: quant);
+    if (quant.isActive) validateQuantizedWeights(sanitized);
 
     model.update(sanitized, strict: true);
 

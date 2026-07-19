@@ -12,6 +12,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:mlx/mlx.dart';
+
 /// Which NeMo ASR family a `config.json` describes (ParakeetConfig.swift
 /// `ParakeetVariant`).
 enum ParakeetVariant { tdt, tdtCtc, rnnt, ctc }
@@ -335,6 +337,7 @@ class ParakeetTdtConfig {
     required this.decoder,
     required this.joint,
     required this.decoding,
+    this.quantization,
   });
 
   final ParakeetVariant variant;
@@ -343,6 +346,18 @@ class ParakeetTdtConfig {
   final PredictConfig decoder;
   final JointConfig joint;
   final TdtDecodingConfig decoding;
+
+  /// The quantization block when the checkpoint is quantized, else `null`.
+  ///
+  /// Port of `ParakeetQuantizationConfig` (ParakeetModel.swift:1163-1195): the
+  /// standard interleaved `quantization` object OR the flat `{group_size, bits}`
+  /// fallback — both handled by [PerLayerQuantization.fromJson] via
+  /// [parseQuantization]. (The config scrub already turned `-Infinity` etc. into
+  /// `null` before this runs.)
+  final PerLayerQuantization? quantization;
+
+  /// Whether this config describes a quantized checkpoint.
+  bool get isQuantized => quantization != null;
 
   static ParakeetTdtConfig parse(String jsonText) {
     final scrubbed = scrubConfigJson(jsonText);
@@ -374,6 +389,7 @@ class ParakeetTdtConfig {
       decoder: PredictConfig.fromJson(_obj(map, 'decoder')),
       joint: JointConfig.fromJson(joint),
       decoding: TdtDecodingConfig.fromJson(_obj(map, 'decoding')),
+      quantization: parseQuantization(map),
     );
   }
 }

@@ -60,6 +60,18 @@ abstract final class TTS {
         lowerType.contains(needle) || lowerRepo.contains(needle);
 
     if (family('pocket')) {
+      // PocketTTS has no quantized path in this port (nor upstream): a quant
+      // block would sail past construction and fail deep in the load with an
+      // opaque shape error. Reject it up front with an actionable message.
+      if (_hasQuantizationBlock(dir)) {
+        throw UnsupportedError(
+          'Quantized PocketTTS checkpoints are not supported. "$repoIdOrPath" '
+          "carries a quantization block, but this port's PocketTTS path loads "
+          'float weights only. Use the fp checkpoint $kSupportedTtsRepo instead. '
+          '(Quantized loading is implemented for the STT families — Whisper and '
+          'Parakeet — via STT.loadModel.)',
+        );
+      }
       return PocketTtsSpeech.fromDirectory(dir, computeDtype: computeDtype);
     }
 
@@ -69,6 +81,24 @@ abstract final class TTS {
       '(text-to-speech, e.g. $kSupportedTtsRepo, loaded here) plus Parakeet-TDT '
       'and Whisper (speech-to-text, via STT.loadModel).',
     );
+  }
+
+  /// Whether the dir's `config.json` carries a quantization block (either the
+  /// `quantization` object or the `quantization_config` alias).
+  static bool _hasQuantizationBlock(Directory dir) {
+    final configFile = File('${dir.path}/config.json');
+    if (!configFile.existsSync()) return false;
+    try {
+      final decoded = jsonDecode(configFile.readAsStringSync());
+      if (decoded is Map) {
+        return decoded['quantization'] is Map ||
+            decoded['quantization_config'] is Map;
+      }
+    } on FormatException {
+      // Unreadable config -> treat as non-quantized (the loader will surface
+      // its own error).
+    }
+    return false;
   }
 
   /// Sniffs the model family from `config.json`, mirroring the Swift

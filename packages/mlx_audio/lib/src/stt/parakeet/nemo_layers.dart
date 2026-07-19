@@ -105,10 +105,15 @@ class StackedLstm extends Module {
 /// The RNN-T prediction sub-tree (`NemoRNNTPrediction`): token [Embedding] +
 /// [StackedLstm]. Registered under `embed` / `dec_rnn`.
 class RnntPrediction extends Module {
-  RnntPrediction(PredictConfig args) {
+  RnntPrediction(
+    PredictConfig args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) {
     final embeddingCount =
         args.blankAsPad ? args.vocabSize + 1 : args.vocabSize;
-    child('embed', Embedding(embeddingCount, args.prednet.predHidden));
+    child('embed',
+        quant.makeEmbedding('$path.embed', embeddingCount, args.prednet.predHidden));
     child(
       'dec_rnn',
       StackedLstm(
@@ -119,7 +124,7 @@ class RnntPrediction extends Module {
     );
   }
 
-  Embedding get embed => childOf('embed')! as Embedding;
+  EmbeddingLike get embed => childOf('embed')! as EmbeddingLike;
   StackedLstm get decRnn => childOf('dec_rnn')! as StackedLstm;
 }
 
@@ -129,11 +134,15 @@ class RnntPrediction extends Module {
 /// token's embedding to zero (mirrors the Swift `predictBatched`). [zeroState]
 /// produces the zeroed initial `(hidden, cell)` for a batch.
 class PredictNetwork extends Module {
-  PredictNetwork(PredictConfig args)
-      : predHidden = args.prednet.predHidden,
+  PredictNetwork(
+    PredictConfig args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = 'decoder',
+  })  : predHidden = args.prednet.predHidden,
         numLayers = args.prednet.predRnnLayers,
         hiddenSize = args.prednet.rnnHiddenSize ?? args.prednet.predHidden {
-    child('prediction', RnntPrediction(args));
+    child('prediction',
+        RnntPrediction(args, quant: quant, path: '$path.prediction'));
   }
 
   final int predHidden;
@@ -189,20 +198,26 @@ class PredictNetwork extends Module {
 /// Registered under `pred` / `enc` / `joint_net`. Output classes number
 /// `numClasses + 1 + numExtraOutputs` (vocab + blank + TDT durations).
 class JointNetwork extends Module {
-  JointNetwork(JointConfig args)
-      : numClasses = args.numClasses + 1 + args.numExtraOutputs,
+  JointNetwork(
+    JointConfig args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = 'joint',
+  })  : numClasses = args.numClasses + 1 + args.numExtraOutputs,
         _activation = args.jointnet.activation.toLowerCase() {
-    child('pred', Linear(args.jointnet.predHidden, args.jointnet.jointHidden));
-    child('enc', Linear(args.jointnet.encoderHidden, args.jointnet.jointHidden));
-    child('joint_net', Linear(args.jointnet.jointHidden, numClasses));
+    child('pred',
+        quant.makeLinear('$path.pred', args.jointnet.predHidden, args.jointnet.jointHidden));
+    child('enc',
+        quant.makeLinear('$path.enc', args.jointnet.encoderHidden, args.jointnet.jointHidden));
+    child('joint_net',
+        quant.makeLinear('$path.joint_net', args.jointnet.jointHidden, numClasses));
   }
 
   final int numClasses;
   final String _activation;
 
-  Linear get _pred => childOf('pred')! as Linear;
-  Linear get _enc => childOf('enc')! as Linear;
-  Linear get _jointNet => childOf('joint_net')! as Linear;
+  LinearLike get _pred => childOf('pred')! as LinearLike;
+  LinearLike get _enc => childOf('enc')! as LinearLike;
+  LinearLike get _jointNet => childOf('joint_net')! as LinearLike;
 
   /// Joint logits for encoder output [encOut] `[B, T, D_enc]` and prediction
   /// [predOut] `[B, U, D_pred]`. Returns `[B, T, U, numClasses]`.

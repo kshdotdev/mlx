@@ -1,0 +1,17 @@
+{
+  "op": "ParakeetTdtModel.encode (4-bit)",
+  "oracle": "parakeet_mlx Conformer.__call__ on the nn.quantize'd model",
+  "params": {
+    "group_size": 64,
+    "bits": 4
+  },
+  "inputs": [
+    "in_audio"
+  ],
+  "outputs": [
+    "out_encoded",
+    "out_length"
+  ],
+  "atol": 0.001,
+  "rtol": 0.001
+}

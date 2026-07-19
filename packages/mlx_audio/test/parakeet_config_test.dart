@@ -157,4 +157,25 @@ void main() {
       expect(config.preprocessor.dither, 0.0);
     });
   });
+
+  group('ParakeetTdtConfig quantization block (Swift-faithful)', () {
+    // The synthetic tdt_fixture_4bit config: float config + flat quantization.
+    test('parses the flat {group_size, bits} block from the 4-bit fixture', () {
+      final raw = File(fixturePath('tdt_fixture_4bit/config.json'))
+          .readAsStringSync();
+      final config = ParakeetTdtConfig.parse(raw);
+      expect(config.isQuantized, isTrue);
+      final q = config.quantization!.resolveFor('encoder.layers.0.self_attn.linear_q')!;
+      expect(q.groupSize, 64);
+      expect(q.bits, 4);
+    });
+
+    test('the plain float tdt_fixture is not quantized', () {
+      final raw =
+          File(fixturePath('tdt_fixture/config.json')).readAsStringSync();
+      final config = ParakeetTdtConfig.parse(raw);
+      expect(config.isQuantized, isFalse);
+      expect(config.quantization, isNull);
+    });
+  });
 }

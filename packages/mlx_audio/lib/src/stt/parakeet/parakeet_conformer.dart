@@ -26,16 +26,24 @@ import 'parakeet_config.dart';
 /// Conformer feed-forward module (ParakeetConformer.swift `ParakeetFeedForward`):
 /// `linear2(silu(linear1(x)))`. Keys: `linear1`, `linear2`.
 class ConformerFeedForward extends Module {
-  ConformerFeedForward(int dModel, int dFf, {bool useBias = true}) {
-    child('linear1', Linear(dModel, dFf, bias: useBias));
-    child('linear2', Linear(dFf, dModel, bias: useBias));
+  ConformerFeedForward(
+    int dModel,
+    int dFf, {
+    bool useBias = true,
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) {
+    child('linear1',
+        quant.makeLinear('$path.linear1', dModel, dFf, bias: useBias));
+    child('linear2',
+        quant.makeLinear('$path.linear2', dFf, dModel, bias: useBias));
   }
 
   MlxArray call(MlxArray x) {
-    final h = (childOf('linear1')! as Linear)(x);
+    final h = (childOf('linear1')! as LinearLike)(x);
     final a = silu(h);
     h.dispose();
-    final out = (childOf('linear2')! as Linear)(a);
+    final out = (childOf('linear2')! as LinearLike)(a);
     a.dispose();
     return out;
   }
@@ -95,21 +103,31 @@ class ConformerConvolution extends Module {
 /// Keys: `norm_feed_forward1`, `feed_forward1`, `norm_self_att`, `self_attn`,
 /// `norm_conv`, `conv`, `norm_feed_forward2`, `feed_forward2`, `norm_out`.
 class ConformerBlock extends Module {
-  ConformerBlock(EncoderConfig args) {
+  ConformerBlock(
+    EncoderConfig args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) {
     final d = args.dModel;
     final ffHidden = d * args.ffExpansionFactor;
     child('norm_feed_forward1', LayerNorm(d));
-    child('feed_forward1',
-        ConformerFeedForward(d, ffHidden, useBias: args.useBias));
+    child(
+        'feed_forward1',
+        ConformerFeedForward(d, ffHidden,
+            useBias: args.useBias, quant: quant, path: '$path.feed_forward1'));
     child('norm_self_att', LayerNorm(d));
     // rel_pos self-attention only (the tdt/parakeet self_attention_model).
-    child('self_attn',
-        RelPositionMultiHeadAttention(args.nHeads, d, bias: args.useBias));
+    child(
+        'self_attn',
+        RelPositionMultiHeadAttention(args.nHeads, d,
+            bias: args.useBias, quant: quant, path: '$path.self_attn'));
     child('norm_conv', LayerNorm(d));
     child('conv', ConformerConvolution(args));
     child('norm_feed_forward2', LayerNorm(d));
-    child('feed_forward2',
-        ConformerFeedForward(d, ffHidden, useBias: args.useBias));
+    child(
+        'feed_forward2',
+        ConformerFeedForward(d, ffHidden,
+            useBias: args.useBias, quant: quant, path: '$path.feed_forward2'));
     child('norm_out', LayerNorm(d));
   }
 
@@ -177,8 +195,11 @@ class ConformerBlock extends Module {
 /// the `out` linear always carry bias (they are not gated by `use_bias`,
 /// matching the Swift/parakeet-mlx construction).
 class ConformerSubsampling extends Module {
-  ConformerSubsampling(EncoderConfig args)
-      : subsamplingFactor = args.subsamplingFactor,
+  ConformerSubsampling(
+    EncoderConfig args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  })  : subsamplingFactor = args.subsamplingFactor,
         samplingNum = (math.log(args.subsamplingFactor) / math.ln2).round(),
         convChannels = args.subsamplingConvChannels {
     const stride = 2;
@@ -203,7 +224,8 @@ class ConformerSubsampling extends Module {
     }
     _depthwise = children('depthwise_layers', dw);
     _pointwise = children('pointwise_layers', pw);
-    child('out', Linear(convChannels * finalFreq, args.dModel));
+    child('out',
+        quant.makeLinear('$path.out', convChannels * finalFreq, args.dModel));
   }
 
   final int subsamplingFactor;
@@ -256,7 +278,7 @@ class ConformerSubsampling extends Module {
     y.dispose();
     final flat = t.reshaped(<int>[b, time, channels * freq]);
     t.dispose();
-    final out = (childOf('out')! as Linear)(flat);
+    final out = (childOf('out')! as LinearLike)(flat);
     flat.dispose();
     return (out, intLengths);
   }
@@ -269,7 +291,11 @@ class ConformerSubsampling extends Module {
 /// Keys: `pre_encode.*`, `layers.N.*` (the rel-pos table `pos_enc` carries no
 /// checkpoint weights). Only the `rel_pos` + `dw_striding` path is implemented.
 class ConformerEncoder extends Module {
-  ConformerEncoder(this.args) {
+  ConformerEncoder(
+    this.args, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = 'encoder',
+  }) {
     if (args.selfAttentionModel != 'rel_pos') {
       throw ArgumentError(
         "ConformerEncoder supports self_attention_model 'rel_pos' only "
@@ -287,9 +313,12 @@ class ConformerEncoder extends Module {
 
     _posEnc = NemoRelPositionalEncoding(args.dModel,
         maxLen: args.posEmbMaxLen, scaleInput: args.xscaling);
-    _preEncode = child('pre_encode', ConformerSubsampling(args));
-    _layers = children('layers',
-        <ConformerBlock>[for (var i = 0; i < args.nLayers; i++) ConformerBlock(args)]);
+    _preEncode = child('pre_encode',
+        ConformerSubsampling(args, quant: quant, path: '$path.pre_encode'));
+    _layers = children('layers', <ConformerBlock>[
+      for (var i = 0; i < args.nLayers; i++)
+        ConformerBlock(args, quant: quant, path: '$path.layers.$i'),
+    ]);
   }
 
   final EncoderConfig args;

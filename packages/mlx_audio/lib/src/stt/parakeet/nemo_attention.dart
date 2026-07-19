@@ -45,14 +45,21 @@ MlxArray relShift(MlxArray x) {
 /// `scaledDotProductAttention`. B=1 whole-clip attention is unmasked; the
 /// optional [mask] is added exactly as the Swift does (`matrixBD + mask`).
 class RelPositionMultiHeadAttention extends Module {
-  RelPositionMultiHeadAttention(this.nHead, this.nFeat, {bool bias = true})
-      : headDim = nFeat ~/ nHead,
+  RelPositionMultiHeadAttention(
+    this.nHead,
+    this.nFeat, {
+    bool bias = true,
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  })  : headDim = nFeat ~/ nHead,
         scale = math.pow(nFeat ~/ nHead, -0.5).toDouble() {
-    child('linear_q', Linear(nFeat, nFeat, bias: bias));
-    child('linear_k', Linear(nFeat, nFeat, bias: bias));
-    child('linear_v', Linear(nFeat, nFeat, bias: bias));
-    child('linear_out', Linear(nFeat, nFeat, bias: bias));
-    child('linear_pos', Linear(nFeat, nFeat, bias: false));
+    child('linear_q', quant.makeLinear('$path.linear_q', nFeat, nFeat, bias: bias));
+    child('linear_k', quant.makeLinear('$path.linear_k', nFeat, nFeat, bias: bias));
+    child('linear_v', quant.makeLinear('$path.linear_v', nFeat, nFeat, bias: bias));
+    child('linear_out',
+        quant.makeLinear('$path.linear_out', nFeat, nFeat, bias: bias));
+    child('linear_pos',
+        quant.makeLinear('$path.linear_pos', nFeat, nFeat, bias: false));
     param('pos_bias_u', zeros(<int>[nHead, headDim]));
     param('pos_bias_v', zeros(<int>[nHead, headDim]));
   }
@@ -62,11 +69,11 @@ class RelPositionMultiHeadAttention extends Module {
   final int headDim;
   final double scale;
 
-  Linear get _linearQ => childOf('linear_q')! as Linear;
-  Linear get _linearK => childOf('linear_k')! as Linear;
-  Linear get _linearV => childOf('linear_v')! as Linear;
-  Linear get _linearOut => childOf('linear_out')! as Linear;
-  Linear get _linearPos => childOf('linear_pos')! as Linear;
+  LinearLike get _linearQ => childOf('linear_q')! as LinearLike;
+  LinearLike get _linearK => childOf('linear_k')! as LinearLike;
+  LinearLike get _linearV => childOf('linear_v')! as LinearLike;
+  LinearLike get _linearOut => childOf('linear_out')! as LinearLike;
+  LinearLike get _linearPos => childOf('linear_pos')! as LinearLike;
 
   MlxArray call(
     MlxArray q,
