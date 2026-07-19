@@ -68,7 +68,6 @@ def f32(*shape):
 
 # Identical mlx kernels on both sides -> effectively exact; small headroom for
 # GPU reduction-order jitter.
-EXACT = (1e-6, 1e-6)
 ACC = (1e-4, 1e-4)
 
 IN, OUT = 128, 64

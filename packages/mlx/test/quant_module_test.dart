@@ -246,6 +246,96 @@ void main() {
     });
   });
 
+  group('parseQuantization()', () {
+    test('compact {group_size, bits} -> global affine default, no per-layer', () {
+      final plq = parseQuantization(<String, Object?>{
+        'quantization': <String, Object?>{'group_size': 64, 'bits': 4},
+      })!;
+      final g = plq.resolveFor('any.layer')!;
+      expect(<int>[g.groupSize, g.bits], equals(<int>[64, 4]));
+      expect(g.mode, 'affine');
+    });
+
+    test('accepts the quantization_config alias (Cohere pattern)', () {
+      final plq = parseQuantization(<String, Object?>{
+        'quantization_config': <String, Object?>{'group_size': 32, 'bits': 8},
+      })!;
+      expect(plq.resolveFor('x')!.bits, 8);
+    });
+
+    test('returns null when no quantization block is present', () {
+      expect(parseQuantization(<String, Object?>{'model_type': 'whisper'}),
+          isNull);
+    });
+  });
+
+  group('QuantizationContext', () {
+    // A checkpoint that quantized lin1 in both blocks but nothing else.
+    Map<String, MlxArray> scalesOnly() => <String, MlxArray>{
+          'blocks.0.lin1.scales': zeros(<int>[64, 1]),
+          'blocks.1.lin1.scales': zeros(<int>[64, 1]),
+        };
+
+    test('fromWeights derives the scales-gated paths', () {
+      final w = scalesOnly();
+      final ctx = QuantizationContext.fromWeights(w,
+          config: const PerLayerQuantization(
+              defaultQuantization: Quantization(groupSize: 32, bits: 4)));
+      expect(ctx.scalesKeys,
+          equals(<String>{'blocks.0.lin1', 'blocks.1.lin1'}));
+      expect(ctx.isActive, isTrue);
+      for (final v in w.values) {
+        v.dispose();
+      }
+    });
+
+    test('makeLinear quantizes iff gated; else builds a float Linear', () {
+      final ctx = QuantizationContext(
+        config: const PerLayerQuantization(
+            defaultQuantization: Quantization(groupSize: 32, bits: 4)),
+        scalesKeys: const <String>{'blocks.0.lin1'},
+      );
+      // Gated -> QuantizedLinear (and it is also a LinearLike).
+      final q = ctx.makeLinear('blocks.0.lin1', 32, 64);
+      expect(q, isA<QuantizedLinear>());
+      expect(q, isA<LinearLike>());
+      // Ungated (no .scales) -> plain Linear.
+      final f = ctx.makeLinear('blocks.0.lin2', 32, 64);
+      expect(f, isA<Linear>());
+      expect(f, isNot(isA<QuantizedLinear>()));
+    });
+
+    test('a per-layer false skips even when .scales is present', () {
+      final ctx = QuantizationContext(
+        config: const PerLayerQuantization(
+          defaultQuantization: Quantization(groupSize: 32, bits: 4),
+          perLayer: <String, Quantization?>{'blocks.0.lin1': null},
+        ),
+        scalesKeys: const <String>{'blocks.0.lin1'},
+      );
+      expect(ctx.resolve('blocks.0.lin1'), isNull);
+      expect(ctx.makeLinear('blocks.0.lin1', 32, 64), isA<Linear>());
+    });
+
+    test('the none context builds everything float', () {
+      const ctx = QuantizationContext.none;
+      expect(ctx.isActive, isFalse);
+      expect(ctx.makeLinear('anything', 32, 64), isA<Linear>());
+      expect(ctx.makeEmbedding('anything', 8, 16), isA<Embedding>());
+    });
+
+    test('makeEmbedding quantizes a gated table via asLinear-capable kind', () {
+      final ctx = QuantizationContext(
+        config: const PerLayerQuantization(
+            defaultQuantization: Quantization(groupSize: 64, bits: 4)),
+        scalesKeys: const <String>{'decoder.embed_tokens'},
+      );
+      final e = ctx.makeEmbedding('decoder.embed_tokens', 100, 64);
+      expect(e, isA<QuantizedEmbedding>());
+      expect(e, isA<EmbeddingLike>());
+    });
+  });
+
   group('validateQuantizedWeights()', () {
     MlxArray f(List<int> s) => zeros(s);
     MlxArray u(List<int> s) => zeros(s, dtype: DType.uint32);

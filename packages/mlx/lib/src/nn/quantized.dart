@@ -38,7 +38,7 @@ int _groupCount(int inDims, int groupSize) => inDims ~/ groupSize;
 /// biases), and optional `bias` `[outDims]`. The constructor registers
 /// correctly-shaped placeholders so a strict [Module.update] binds the packed
 /// keys straight from the checkpoint.
-class QuantizedLinear extends Module {
+class QuantizedLinear extends LinearLike {
   QuantizedLinear(
     int inDims,
     int outDims, {
@@ -84,6 +84,7 @@ class QuantizedLinear extends Module {
     return ql;
   }
 
+  @override
   MlxArray call(MlxArray x) {
     final y = quantizedMatmul(
       x,
@@ -110,7 +111,7 @@ class QuantizedLinear extends Module {
 /// the row(s) at the token [indices] and dequantizes them; [asLinear] runs the
 /// weight as a linear projection (the tied LM-head path — Whisper's
 /// `projectToVocab`).
-class QuantizedEmbedding extends Module {
+class QuantizedEmbedding extends EmbeddingLike {
   QuantizedEmbedding(
     int numEmbeddings,
     int dims, {
@@ -151,6 +152,7 @@ class QuantizedEmbedding extends Module {
 
   /// Gathers the rows at [indices] (int32) and dequantizes them, returning
   /// `indices.shape + [dims]`.
+  @override
   MlxArray call(MlxArray indices) {
     final s = indices.shape;
     final flat = indices.flattened();

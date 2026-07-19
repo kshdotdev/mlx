@@ -92,6 +92,108 @@ class PerLayerQuantization {
   }
 }
 
+/// Reads the quantization block from a parsed `config.json` [json], returning a
+/// [PerLayerQuantization] or `null` when the model is not quantized.
+///
+/// Accepts both key spellings the checkpoints ship: the mlx-whisper / NeMo
+/// `quantization` object and the HuggingFace `quantization_config` alias (the
+/// Swift's Cohere pattern). Either compact — `{group_size, bits}` only, a global
+/// affine default with no per-layer entries — or interleaved (a global default
+/// plus per-layer overrides / `false` skips), both handled by
+/// [PerLayerQuantization.fromJson]. A block missing both `group_size` and `bits`
+/// (and carrying no per-layer entries) yields a `null`-default
+/// [PerLayerQuantization], i.e. nothing is quantized.
+PerLayerQuantization? parseQuantization(Map<String, Object?> json) {
+  final block = json['quantization'] ?? json['quantization_config'];
+  if (block is! Map) return null;
+  return PerLayerQuantization.fromJson(block.cast<String, Object?>());
+}
+
+/// Construction-time quantization selector: threaded into model constructors so
+/// each dense/embedding layer is built as EITHER its float or its quantized kind
+/// up front, exactly as the checkpoint stored it — the port's alternative to the
+/// Swift/python post-construction `quantize(model:)` registry swap.
+///
+/// Why construction-time and not a swap: this port's layers hold typed
+/// [LinearLike]/[EmbeddingLike] fields; a post-hoc swap of the module registry
+/// would leave those references pointing at the discarded float layer. Deciding
+/// at construction keeps the same observable semantics (identical gate, identical
+/// per-layer resolution) with no stale references.
+///
+/// The gate mirrors the Swift 1:1: a layer at dotted [path] is quantized iff
+/// (1) a config is present, (2) `"<path>.scales"` is a key in the loaded weights
+/// (captured in [scalesKeys]), and (3) [PerLayerQuantization.resolveFor] yields a
+/// [Quantization] for it (a per-layer `false` or a `null` global default skips).
+/// Layers that are neither dense nor embedding never call in here and stay float.
+class QuantizationContext {
+  const QuantizationContext({
+    this.config,
+    this.scalesKeys = const <String>{},
+  });
+
+  /// The parsed quantization config, or `null` for a plain (float) load.
+  final PerLayerQuantization? config;
+
+  /// The set of layer paths `P` for which `"P.scales"` is present in the loaded
+  /// (sanitized) checkpoint — the Swift `sanitized["\(path).scales"] != nil`
+  /// gate, precomputed.
+  final Set<String> scalesKeys;
+
+  /// The no-op context: no config, so every layer is built float. This is the
+  /// default threaded through constructors, keeping a non-quantized load
+  /// byte-for-byte unchanged.
+  static const QuantizationContext none = QuantizationContext();
+
+  /// Whether this context can quantize anything (a config is present).
+  bool get isActive => config != null;
+
+  /// Builds a context from the sanitized [weights] map: [scalesKeys] is every
+  /// `P` such that `"P.scales"` is a key. [config] is the parsed quantization
+  /// block (`null` → an inactive context).
+  factory QuantizationContext.fromWeights(
+    Map<String, MlxArray> weights, {
+    PerLayerQuantization? config,
+  }) {
+    const suffix = '.scales';
+    final keys = <String>{
+      for (final k in weights.keys)
+        if (k.endsWith(suffix)) k.substring(0, k.length - suffix.length),
+    };
+    return QuantizationContext(config: config, scalesKeys: keys);
+  }
+
+  /// The [Quantization] to apply at [path], or `null` to build a float layer.
+  Quantization? resolve(String path) {
+    final cfg = config;
+    if (cfg == null || !scalesKeys.contains(path)) return null;
+    return cfg.resolveFor(path);
+  }
+
+  /// Builds the dense layer at [path]: a [QuantizedLinear] when [resolve] gates
+  /// it on, else a float [Linear]. Dimensions match [Linear]'s `(inDims,
+  /// outDims)` argument order.
+  LinearLike makeLinear(
+    String path,
+    int inDims,
+    int outDims, {
+    bool bias = true,
+  }) {
+    final q = resolve(path);
+    if (q == null) return Linear(inDims, outDims, bias: bias);
+    return QuantizedLinear(inDims, outDims,
+        bias: bias, groupSize: q.groupSize, bits: q.bits);
+  }
+
+  /// Builds the embedding at [path]: a [QuantizedEmbedding] when [resolve] gates
+  /// it on, else a float [Embedding].
+  EmbeddingLike makeEmbedding(String path, int numEmbeddings, int dims) {
+    final q = resolve(path);
+    if (q == null) return Embedding(numEmbeddings, dims);
+    return QuantizedEmbedding(numEmbeddings, dims,
+        groupSize: q.groupSize, bits: q.bits);
+  }
+}
+
 /// Structurally quantizes [model] in place: walks [Module.leafModules] and, for
 /// each [Linear]/[Embedding] leaf where [filter] returns a non-null
 /// [Quantization], swaps it for a [QuantizedLinear]/[QuantizedEmbedding] sized
