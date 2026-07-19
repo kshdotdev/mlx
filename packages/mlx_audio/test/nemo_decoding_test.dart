@@ -2,7 +2,7 @@
 // `Tests/MLXAudioSTTTests.swift` (`deterministicRNNTAndTDTControlFlow`, the TDT
 // portion, ~:3050-3076). Pure host-side control-flow logic — no goldens needed;
 // the expected values are copied verbatim from the Swift `#expect`s.
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/stt/parakeet/nemo_decoding.dart';
 import 'package:test/test.dart';
 
 void main() {

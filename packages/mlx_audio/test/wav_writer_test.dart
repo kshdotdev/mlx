@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mlx_audio/mlx_audio.dart';
+// encodeWavFloat32 (bytes variant) is internal; the barrel exports writeWavFloat32.
+import 'package:mlx_audio/src/core/audio_io.dart' show encodeWavFloat32;
 import 'package:test/test.dart';
 
 String _ascii(ByteData b, int off) =>

@@ -1,5 +1,5 @@
 import 'package:mlx/mlx.dart';
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/core/dsp.dart';
 import 'package:test/test.dart';
 
 import 'golden_utils.dart';

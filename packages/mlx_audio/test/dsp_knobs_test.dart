@@ -7,7 +7,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/core/dsp.dart';
 import 'package:test/test.dart';
 
 MlxArray _signal() {

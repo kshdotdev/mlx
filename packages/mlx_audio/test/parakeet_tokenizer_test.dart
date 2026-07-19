@@ -1,7 +1,7 @@
 // Ports the tokenizer oracle case from mlx-audio-swift
 // `Tests/MLXAudioSTTTests.swift` (`tokenizerFiltersSpecialTokens`, ~:3091-3104):
 // round-trip decode plus isSpecialToken decision rows, verbatim.
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/stt/parakeet/parakeet_tokenizer.dart';
 import 'package:test/test.dart';
 
 void main() {

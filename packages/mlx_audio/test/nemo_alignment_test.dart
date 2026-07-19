@@ -2,7 +2,7 @@
 // NemoAlignment cases, so these are minimal construction/merge cases derived
 // from the Swift `NemoAlignment` behavior (sentence splitting on punctuation,
 // result trimming, token sorting, and the longest-contiguous merge).
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/stt/parakeet/nemo_alignment.dart';
 import 'package:test/test.dart';
 
 NemoAlignedToken tok(int id, String text, double start, [double dur = 0.1]) =>

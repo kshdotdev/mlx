@@ -24,6 +24,8 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:mlx_audio/mlx_audio.dart';
+// kSupportedModelRepo is an internal default, not part of the public barrel.
+import 'package:mlx_audio/src/stt/stt.dart' show kSupportedModelRepo;
 
 const int _exitOk = 0;
 const int _exitUsage = 64;

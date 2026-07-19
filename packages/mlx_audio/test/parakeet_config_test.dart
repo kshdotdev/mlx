@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:mlx_audio/mlx_audio.dart';
+import 'package:mlx_audio/src/stt/parakeet/parakeet_config.dart';
 import 'package:test/test.dart';
 
 import 'golden_utils.dart';
