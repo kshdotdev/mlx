@@ -14,7 +14,12 @@ library;
 import 'pocket_tts_tokenizer.dart';
 
 /// python `str.split()` (with no sep): split on whitespace runs, drop empties.
-int _wordCount(String text) =>
+///
+/// The single word-count helper shared by `prepare_text_prompt` here and the
+/// generate loop's per-chunk length estimate ([pocket_tts_model.dart]); python
+/// uses `str.split()` semantics (whitespace runs, empties dropped), **not**
+/// Swift's `split(separator: " ")` — see doc/PORT_NOTES.md.
+int wordCount(String text) =>
     text.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).length;
 
 final RegExp _alnum = RegExp(r'^[\p{L}\p{N}]$', unicode: true);
@@ -30,7 +35,7 @@ final RegExp _alnum = RegExp(r'^[\p{L}\p{N}]$', unicode: true);
   }
   t = t.replaceAll('\n', ' ').replaceAll('\r', ' ').replaceAll('  ', ' ');
 
-  final numberOfWords = _wordCount(t);
+  final numberOfWords = wordCount(t);
   final framesAfterEosGuess = numberOfWords <= 4 ? 3 : 1;
 
   // Capitalize the first character when it is not already uppercase (python
@@ -49,7 +54,7 @@ final RegExp _alnum = RegExp(r'^[\p{L}\p{N}]$', unicode: true);
     t = '$t.';
   }
 
-  if (_wordCount(t) < 5) {
+  if (wordCount(t) < 5) {
     t = '${' ' * 8}$t';
   }
   return (t, framesAfterEosGuess);

@@ -12,11 +12,15 @@
 /// text tokens per chunk, then one draw per generation step — matching python
 /// exactly (LSD decode draws nothing at the default 1 step).
 ///
-/// Oracle-vs-Swift note: python's `_generate_audio_stream_short_text` calls
-/// `_expand_flow_cache(sequence_length=1000)` before priming, which only grows
-/// the cache buffer capacity (attention reads only `[:offset]`); it is
-/// numerically inert, so this port omits it (the growing [KvCacheSimple]
-/// reallocates identically). See the report for details.
+/// Port-vs-Swift/python divergences (gelu split, per-step EOS readback,
+/// framesAfterEos persist-once, word-count split, rune iteration, the omitted
+/// `_expand_flow_cache`, tokenizer authority) are consolidated in ONE place for
+/// future Swift-sync: `packages/mlx_audio/doc/PORT_NOTES.md`. The two touched
+/// here: python's `_generate_audio_stream_short_text` calls
+/// `_expand_flow_cache(sequence_length=1000)` before priming — numerically inert
+/// (attention reads only `[:offset]`), so this port omits it (the growing
+/// [KvCacheSimple] reallocates identically); and `framesAfterEos` is set ONCE
+/// from the first chunk and persists across chunks (see [generateAudioStream]).
 library;
 
 import 'dart:io';
@@ -427,7 +431,7 @@ class PocketTTSModel extends Module {
     _mimi.resetState();
     // (python `_expand_flow_cache(1000)` is numerically inert; omitted.)
 
-    final words = _pyWordCount(text);
+    final words = wordCount(text);
     final genLenSec = words * 1.0 + 2.0;
     final computedMax = (genLenSec * _mimi.frameRate).toInt();
     final maxGenLen =
@@ -467,7 +471,4 @@ class PocketTTSModel extends Module {
     backboneInput.dispose();
     return outputs;
   }
-
-  static int _pyWordCount(String t) =>
-      t.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).length;
 }

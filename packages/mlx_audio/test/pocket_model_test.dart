@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
+import 'package:mlx_audio/src/core/audio_io.dart';
 import 'package:mlx_audio/src/tts/pocket_tts/pocket_tts_model.dart';
 import 'package:test/test.dart';
 
@@ -70,6 +71,16 @@ void main() {
       sq.dispose();
       ms.dispose();
       rms.dispose();
+
+      // Also write the waveform out as a float32 WAV to a temp path (brief:
+      // exercise the WAV-writer end-to-end on the real generate output).
+      final tmp = Directory.systemTemp.createTempSync('pocket_real_generate');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final wavPath = '${tmp.path}/real_generate.wav';
+      writeWavFloat32(wavPath, audio.toFloat32List(), model.sampleRate);
+      expect(File(wavPath).existsSync(), isTrue);
+      // Header (44 bytes) + 4 bytes/sample float32 PCM.
+      expect(File(wavPath).lengthSync(), 44 + n * 4);
 
       latentsArr.dispose();
       audio.dispose();
