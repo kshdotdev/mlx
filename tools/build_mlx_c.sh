@@ -89,10 +89,13 @@ for dylib in "$PREFIX"/*.dylib; do
   install_name_tool -id "@rpath/$base" "$dylib"
 done
 
-# If libmlxc.dylib links against an absolute build-tree libmlx.dylib path,
-# rewrite it to resolve next to the loader.
+# libmlxc.dylib links libmlx.dylib as `@rpath/libmlx.dylib`, resolved by an
+# LC_RPATH into the build tree — rewrite it to `@loader_path/libmlx.dylib` (the
+# colocated copy) so native/lib is self-contained and does not depend on the
+# .cache/ build tree persisting. Catches an absolute path too; skips a reference
+# that is already @loader_path.
 if [ -f "$PREFIX/libmlxc.dylib" ]; then
-  old_mlx_ref="$(otool -L "$PREFIX/libmlxc.dylib" | awk '{print $1}' | grep -E '/libmlx\.dylib$' | grep -v '^@' | head -1 || true)"
+  old_mlx_ref="$(otool -L "$PREFIX/libmlxc.dylib" | awk '{print $1}' | grep -E '/libmlx\.dylib$' | grep -v '^@loader_path/' | head -1 || true)"
   if [ -n "$old_mlx_ref" ]; then
     log "  rewriting libmlxc.dylib reference $old_mlx_ref -> @loader_path/libmlx.dylib"
     install_name_tool -change "$old_mlx_ref" "@loader_path/libmlx.dylib" "$PREFIX/libmlxc.dylib"

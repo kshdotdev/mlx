@@ -177,8 +177,11 @@ Future<int> main(List<String> args) async {
     _die('No .dylib was produced under ${buildDir.path} — the build did not '
         'emit shared libraries.');
   }
+  final installedDylibs = <String>[];
   for (final d in dylibs) {
-    d.copySync('${prefix.path}/${_basename(d.path)}');
+    final target = '${prefix.path}/${_basename(d.path)}';
+    d.copySync(target);
+    installedDylibs.add(target);
     _log('  copied ${_basename(d.path)}');
   }
 
@@ -192,19 +195,21 @@ Future<int> main(List<String> args) async {
   metallibs.first.copySync('${prefix.path}/$_metallib');
   _log('  copied $_metallib');
 
-  // --- install_name fixes: resolve everything from one directory -------------
-  for (final f in _findFiles(prefix, (n) => n.endsWith('.dylib'))) {
-    final base = _basename(f.path);
-    _capture('install_name_tool', ['-id', '@rpath/$base', f.path]);
+  // --- install_name fixes: only the dylibs we installed into the cache -------
+  // (Not a recursive scan: the src/ clone's build tree also holds dylibs.)
+  for (final path in installedDylibs) {
+    _capture('install_name_tool', ['-id', '@rpath/${_basename(path)}', path]);
   }
   final libmlxcPath = '${prefix.path}/$_libmlxc';
   if (File(libmlxcPath).existsSync()) {
-    // If libmlxc.dylib links an absolute build-tree libmlx.dylib, rewrite it to
-    // resolve next to the loader.
+    // libmlxc.dylib links libmlx.dylib as `@rpath/libmlx.dylib`, resolved by an
+    // LC_RPATH into the build tree. Rewrite it to `@loader_path/libmlx.dylib`
+    // (libmlx is colocated) so the artifacts are self-contained and survive the
+    // src/ cleanup — matching what tools/build_mlx_c.sh does for the repo lib.
     final otool = _capture('otool', ['-L', libmlxcPath]);
     for (final line in otool.split('\n')) {
       final ref = line.trim().split(' ').first;
-      if (ref.endsWith('/libmlx.dylib') && !ref.startsWith('@')) {
+      if (ref.endsWith('/libmlx.dylib') && ref != '@loader_path/libmlx.dylib') {
         _log('  rewriting libmlxc.dylib ref $ref -> @loader_path/libmlx.dylib');
         _capture('install_name_tool',
             ['-change', ref, '@loader_path/libmlx.dylib', libmlxcPath]);
@@ -236,6 +241,15 @@ Future<int> main(List<String> args) async {
     _die('Build finished but these expected artifacts are missing from '
         '${prefix.path}: ${missing.join(', ')}.');
   }
+
+  // Reclaim the ~350 MB clone/build tree: idempotency keys off the manifest +
+  // artifacts (not src/), and `--force` re-clones. Best-effort.
+  if (srcDir.existsSync()) {
+    try {
+      srcDir.deleteSync(recursive: true);
+    } catch (_) {/* leave it; not fatal */}
+  }
+
   _log('Build complete.');
   _printSummary(prefix);
   return 0;
