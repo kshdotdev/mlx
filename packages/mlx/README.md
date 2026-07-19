@@ -11,9 +11,22 @@ and an MLXNN-style neural-network layer (`Module`, linear / conv / embedding /
 norm / RNN layers, KV-cache) whose parameter names match MLX-converted
 checkpoints 1:1.
 
-> **Platform:** macOS on Apple Silicon only. Requires the native `mlx-c`
-> libraries — see the [monorepo README](https://github.com/kshdotdev/mlx) for
-> the native build.
+> **Platform:** macOS on Apple Silicon only.
+
+## Install
+
+```sh
+dart pub add mlx
+dart run mlx:setup
+```
+
+`dart run mlx:setup` builds the native `mlx-c` libraries once and installs them
+into a user-level cache (`~/Library/Caches/mlx-dart/<tag>/`, override the base
+with `MLX_DART_CACHE`); the loader finds them automatically afterwards — no
+environment variables required. It is idempotent (re-running is a no-op until
+the pinned `mlx-c` tag changes; `--force` rebuilds). The build clones and
+compiles MLX + mlx-c, so it needs `git`, `cmake`, and the Xcode command line
+tools, and takes a couple of minutes the first time.
 
 ## Usage
 

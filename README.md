@@ -19,12 +19,30 @@ Parakeet and Whisper speech-to-text (STT) and PocketTTS text-to-speech (TTS).
 
 ## Setup
 
+**Consuming the published packages** (from your own app):
+
+```sh
+dart pub add mlx          # or: dart pub add mlx_audio
+dart run mlx:setup        # build the native mlx-c libs into a user cache, once
+```
+
+`dart run mlx:setup` provisions the native `mlx-c` artifacts into
+`~/Library/Caches/mlx-dart/<tag>/` (override the base with `MLX_DART_CACHE`); the
+loader finds them automatically afterwards — no environment variables. It needs
+`git`, `cmake`, and the Xcode command line tools and takes a couple of minutes
+the first time (idempotent thereafter; `--force` rebuilds).
+
+**Developing this repo:**
+
 ```sh
 make setup && make test
 ```
 
-`make setup` builds the native mlx-c libraries and resolves Dart dependencies;
-`make test` runs both packages' suites (network-free, under two minutes).
+`make setup` builds the native mlx-c libraries into the in-repo
+`packages/mlx/native/lib/` and resolves Dart dependencies; `make test` runs both
+packages' suites (network-free, under two minutes). Both build paths pin the same
+`mlx-c` tag — the single source of truth is the `mlxcTag` constant in
+`packages/mlx/lib/src/ffi/native_version.dart`.
 
 ## Status
 
@@ -59,7 +77,8 @@ and stay within a 2% word error rate on resampled audio (see the `e2e` suites).
 Group-wise affine quantization (packed `uint32` `.weight` + `.scales`/`.biases`,
 selected per layer by a `.scales` companion in the checkpoint) is wired into the
 model loaders via a construction-time `QuantizationContext` (see
-`doc/PORT_NOTES.md` for the mechanism vs. the Swift's post-load swap).
+[`packages/mlx_audio/doc/PORT_NOTES.md`](packages/mlx_audio/doc/PORT_NOTES.md)
+for the mechanism vs. the Swift's post-load swap).
 
 | Model | Quantized loading | Proof |
 | --- | --- | --- |

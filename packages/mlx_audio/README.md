@@ -5,9 +5,22 @@ On-device speech models for Apple Silicon, built on the
 speech-to-text (STT) and **PocketTTS** text-to-speech (TTS). A pure-Dart port of
 [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
 
-> **Platform:** macOS on Apple Silicon only. Requires the native `mlx-c`
-> libraries — see the [monorepo README](https://github.com/kshdotdev/mlx) for
-> the native build and the full model support matrix.
+> **Platform:** macOS on Apple Silicon only. See the
+> [monorepo README](https://github.com/kshdotdev/mlx) for the full model support
+> matrix.
+
+## Install
+
+```sh
+dart pub add mlx_audio
+dart run mlx:setup
+```
+
+`dart run mlx:setup` (provided by the `mlx` dependency) builds the native
+`mlx-c` libraries once into a user-level cache; the loader finds them
+automatically, with no environment variables. It needs `git`, `cmake`, and the
+Xcode command line tools and takes a couple of minutes the first time. See the
+[`mlx` package README](https://pub.dev/packages/mlx) for details.
 
 ## Speech-to-text
 
