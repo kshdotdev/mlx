@@ -43,9 +43,15 @@ enum WhisperWeightFormat {
 /// Mirrors HuggingFace's `WhisperModel` so safetensors prefixed
 /// `model.encoder.*` / `model.decoder.*` load directly via a strict update.
 class WhisperSubmodels extends Module {
-  WhisperSubmodels(WhisperConfig config) {
-    child('encoder', WhisperEncoder(config));
-    child('decoder', WhisperDecoder(config));
+  WhisperSubmodels(
+    WhisperConfig config, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = 'model',
+  }) {
+    child('encoder',
+        WhisperEncoder(config, quant: quant, path: '$path.encoder'));
+    child('decoder',
+        WhisperDecoder(config, quant: quant, path: '$path.decoder'));
   }
 
   WhisperEncoder get encoder => childOf('encoder')! as WhisperEncoder;
@@ -55,8 +61,18 @@ class WhisperSubmodels extends Module {
 /// A loaded Whisper model. Construct via [fromDirectory]; for layer/decoder
 /// tests, construct directly and call [update] with the [sanitize] output.
 class WhisperModel extends Module implements SttModel {
-  WhisperModel(this.config, {this.generationConfig}) {
-    child('model', WhisperSubmodels(config));
+  /// Constructs the module tree. When [config] carries a `quantization` block a
+  /// [QuantizationContext] MUST be supplied so the dense/embedding layers with a
+  /// `.scales` companion are built as their quantized kind up front (the
+  /// construction-time selection this port uses instead of a post-load swap).
+  /// [fromDirectory] does this; direct construction for the fp fixture tests
+  /// omits [quant] and every layer is float.
+  WhisperModel(
+    this.config, {
+    this.generationConfig,
+    QuantizationContext quant = QuantizationContext.none,
+  }) {
+    child('model', WhisperSubmodels(config, quant: quant, path: 'model'));
   }
 
   final WhisperConfig config;
@@ -190,8 +206,13 @@ class WhisperModel extends Module implements SttModel {
     if (rawKey == 'decoder.positional_embedding') {
       return 'model.decoder.embed_positions.weight';
     }
-    if (rawKey == 'decoder.token_embedding.weight') {
-      return 'model.decoder.embed_tokens.weight';
+    // Pass the whole suffix through (`weight`, and — if a future checkpoint
+    // quantizes the tied table, as our extension supports — `scales`/`biases`)
+    // rather than exact-matching `.weight`, which would silently drop the
+    // packed companions.
+    const tokEmbPrefix = 'decoder.token_embedding.';
+    if (rawKey.startsWith(tokEmbPrefix)) {
+      return 'model.decoder.embed_tokens.${rawKey.substring(tokEmbPrefix.length)}';
     }
     if (rawKey == 'encoder.conv1.weight' ||
         rawKey == 'encoder.conv1.bias' ||
@@ -291,8 +312,24 @@ class WhisperModel extends Module implements SttModel {
           WhisperGenerationConfig.fromJsonString(await gcFile.readAsString());
     }
 
-    final model = WhisperModel(config, generationConfig: modelGenerationConfig);
-    model.loadWeights(dir);
+    // Quantized checkpoints (OUR EXTENSION — upstream Swift has no Whisper quant
+    // path; see doc/PORT_NOTES.md) must load weights FIRST: the `.scales`
+    // presence in the sanitized map is the per-layer quantize gate, so the
+    // context has to exist BEFORE construction (construction-time selection).
+    final sanitized = loadSanitizedWeights(dir, config);
+    final quant = config.isQuantized
+        ? QuantizationContext.fromWeights(sanitized, config: config.quantization)
+        : QuantizationContext.none;
+    final model = WhisperModel(
+      config,
+      generationConfig: modelGenerationConfig,
+      quant: quant,
+    );
+    // Actionable pre-bind check (Cohere-style): companion/packed/shape
+    // invariants, so a malformed quant checkpoint fails with a clear message
+    // rather than an opaque strict-update shape mismatch.
+    if (quant.isActive) validateQuantizedWeights(sanitized);
+    model.update(sanitized, strict: true);
 
     // Tokenizer directory + its generation config (model-dir preferred, else the
     // downloaded fallback's — Swift precedence).
@@ -326,8 +363,21 @@ class WhisperModel extends Module implements SttModel {
 
   /// Merges every `*.safetensors` shard in [dir], sanitizes both layouts into
   /// this port's registered names, and strict-updates the module tree. Exposed
-  /// for the layer/decoder fixture tests (which skip the tokenizer).
+  /// for the layer/decoder fixture tests (which skip the tokenizer). Assumes a
+  /// FLOAT checkpoint — the quantized path builds its context in [fromDirectory]
+  /// before construction, so it cannot go through this instance method.
   void loadWeights(Directory dir) {
+    update(loadSanitizedWeights(dir, config), strict: true);
+  }
+
+  /// Merges every `*.safetensors` shard in [dir] (ignoring any `weights.npz` —
+  /// the `*.safetensors` glob does so naturally) and funnels both layouts
+  /// through [sanitize] into this port's registered names. The returned arrays
+  /// are unowned until handed to a strict [update].
+  static Map<String, MlxArray> loadSanitizedWeights(
+    Directory dir,
+    WhisperConfig config,
+  ) {
     final shards = dir
         .listSync()
         .whereType<File>()
@@ -347,8 +397,7 @@ class WhisperModel extends Module implements SttModel {
     for (final shard in shards) {
       weights.addAll(loadSafetensors(shard.path));
     }
-    final sanitized = sanitize(weights, config);
-    update(sanitized, strict: true);
+    return sanitize(weights, config);
   }
 
   // --- Generation -----------------------------------------------------------

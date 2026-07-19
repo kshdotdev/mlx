@@ -109,6 +109,41 @@ void main() {
     });
   });
 
+  group('WhisperConfig quantization block (OUR EXTENSION)', () {
+    test('parses the compact mlx-whisper block (no mode -> affine default)', () {
+      // The real mlx-community/whisper-tiny-mlx-4bit config.json shape.
+      final cfg = WhisperConfig.fromJson(const <String, Object?>{
+        'model_type': 'whisper',
+        'n_vocab': 51865,
+        'n_text_state': 384,
+        'quantization': <String, Object?>{'bits': 4, 'group_size': 64},
+      });
+      expect(cfg.isQuantized, isTrue);
+      final q = cfg.quantization!.resolveFor('any.layer')!;
+      expect(q.groupSize, 64);
+      expect(q.bits, 4);
+      expect(q.mode, 'affine');
+    });
+
+    test('accepts the quantization_config alias (8-bit)', () {
+      final cfg = WhisperConfig.fromJson(const <String, Object?>{
+        'model_type': 'whisper',
+        'quantization_config': <String, Object?>{'bits': 8, 'group_size': 32},
+      });
+      expect(cfg.isQuantized, isTrue);
+      expect(cfg.quantization!.resolveFor('x')!.bits, 8);
+    });
+
+    test('a plain config is not quantized', () {
+      final cfg = WhisperConfig.fromJson(const <String, Object?>{
+        'model_type': 'whisper',
+        'n_vocab': 51865,
+      });
+      expect(cfg.isQuantized, isFalse);
+      expect(cfg.quantization, isNull);
+    });
+  });
+
   group('WhisperGenerationConfig.fromJson', () {
     test('parses whisper-tiny generation_config fields', () {
       const json = '''

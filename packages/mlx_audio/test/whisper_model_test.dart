@@ -4,12 +4,13 @@
 /// real openai/whisper-tiny load + transcript smoke (tagged `weights`).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
 import 'package:mlx_audio/mlx_audio.dart'
-    show STT, loadAudioMono16k, SttGenerateParameters;
+    show STT, loadAudioMono16k, normalizeTranscript, SttGenerateParameters;
 import 'package:mlx_audio/src/stt/whisper/whisper_config.dart';
 import 'package:mlx_audio/src/stt/whisper/whisper_layers.dart';
 import 'package:mlx_audio/src/stt/whisper/whisper_model.dart';
@@ -274,6 +275,109 @@ void main() {
     });
   });
 
+  // Construction-time quantization selection (OUR EXTENSION). Network-free:
+  // exercises the QuantizationContext-threaded constructors WITHOUT binding real
+  // weights — just proves the RIGHT modules become quantized and the tied-head
+  // projection routes correctly. The real numerics live in the weights-tagged
+  // 4-bit e2e (whisper-tiny-mlx-4bit) and the Q1 quantized-layer goldens.
+  group('WhisperModel quantized construction (context selection)', () {
+    // A tiny whisper whose every in-dim is a multiple of the group size (so the
+    // packed placeholders are constructible): d_model 64, ffn 256, both // 64.
+    final tinyCfg = WhisperConfig.fromJson(const <String, Object?>{
+      'model_type': 'whisper',
+      'n_audio_state': 64,
+      'n_audio_head': 2,
+      'n_audio_layer': 2,
+      'n_text_state': 64,
+      'n_text_head': 2,
+      'n_text_layer': 2,
+      'n_mels': 80,
+      'n_audio_ctx': 64,
+      'n_text_ctx': 64,
+      'n_vocab': 128,
+    });
+
+    // Every dense/embedding leaf path of the float model — the set a checkpoint
+    // that quantized all Linears (+ the tied table) would carry `.scales` for.
+    Set<String> densePaths(WhisperModel m, {required bool includeEmbedTokens}) {
+      return <String>{
+        for (final e in m.leafModules().entries)
+          if (e.value is Linear ||
+              (includeEmbedTokens && e.key == 'model.decoder.embed_tokens'))
+            e.key,
+      };
+    }
+
+    QuantizationContext ctxFor(WhisperConfig cfg,
+        {required bool includeEmbedTokens}) {
+      final scan = WhisperModel(cfg);
+      final keys = densePaths(scan, includeEmbedTokens: includeEmbedTokens);
+      return QuantizationContext(
+        config: const PerLayerQuantization(
+            defaultQuantization: Quantization(groupSize: 64, bits: 4)),
+        scalesKeys: keys,
+      );
+    }
+
+    test('attention + MLP Linears become QuantizedLinear; convs/norms stay float',
+        () {
+      final ctx = ctxFor(tinyCfg, includeEmbedTokens: false);
+      final model = WhisperModel(tinyCfg, quant: ctx);
+      final leaves = model.leafModules();
+
+      // Every attention projection and MLP Linear -> QuantizedLinear.
+      for (final path in const <String>[
+        'model.encoder.layers.0.self_attn.q_proj',
+        'model.encoder.layers.0.self_attn.k_proj',
+        'model.encoder.layers.0.fc1',
+        'model.encoder.layers.1.fc2',
+        'model.decoder.layers.0.self_attn.v_proj',
+        'model.decoder.layers.0.encoder_attn.out_proj',
+        'model.decoder.layers.1.fc1',
+      ]) {
+        expect(leaves[path], isA<QuantizedLinear>(), reason: path);
+      }
+      // Convs, layer norms, and positional/token embeddings stay float.
+      expect(leaves['model.encoder.conv1'], isA<Conv1d>());
+      expect(leaves['model.encoder.layers.0.self_attn_layer_norm'],
+          isA<LayerNorm>());
+      expect(leaves['model.decoder.embed_tokens'], isA<Embedding>());
+      expect(leaves['model.decoder.embed_positions'], isA<Embedding>());
+      expect(leaves['model.decoder.embed_tokens'], isNot(isA<QuantizedEmbedding>()));
+    });
+
+    test('float tied head: projectToVocab uses the plain matmul path', () {
+      final ctx = ctxFor(tinyCfg, includeEmbedTokens: false);
+      final model = WhisperModel(tinyCfg, quant: ctx);
+      final hidden = zeros(<int>[1, 3, tinyCfg.dModel]);
+      final logits = model.decoder.projectToVocab(hidden);
+      expect(logits.shape, <int>[1, 3, tinyCfg.vocabSize]);
+      hidden.dispose();
+      logits.dispose();
+    });
+
+    test('quantized tied head routes through QuantizedEmbedding.asLinear', () {
+      // OUR EXTENSION: a checkpoint that also quantized the tied table.
+      final ctx = ctxFor(tinyCfg, includeEmbedTokens: true);
+      final model = WhisperModel(tinyCfg, quant: ctx);
+      expect(model.decoder.embedTokens, isA<QuantizedEmbedding>());
+      // asLinear on the packed table yields [.., vocab] (the float branch would
+      // matmul against the packed [vocab, dims*bits/32] weight and shape-fail).
+      final hidden = zeros(<int>[1, 3, tinyCfg.dModel]);
+      final logits = model.decoder.projectToVocab(hidden);
+      expect(logits.shape, <int>[1, 3, tinyCfg.vocabSize]);
+      hidden.dispose();
+      logits.dispose();
+    });
+
+    test('a plain (no-quant) config builds an all-float model', () {
+      final model = WhisperModel(tinyCfg);
+      expect(model.leafModules()['model.encoder.layers.0.fc1'], isA<Linear>());
+      expect(model.leafModules()['model.encoder.layers.0.fc1'],
+          isNot(isA<QuantizedLinear>()));
+    });
+  });
+
   // Definitive dual-layout test against the REAL openai/whisper-tiny checkpoint
   // (HF layout, real keys) plus the first real transcript. Skipped by default
   // (~151 MB download); run with `dart test -t weights --run-skipped`.
@@ -368,5 +472,86 @@ void main() {
           reason: 'expected the f16 transcript to be coherent English, '
               'got: ${output.text}');
     }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 10)));
+  });
+
+  // 4-BIT END-TO-END (OUR EXTENSION). mlx-community/whisper-tiny-mlx-4bit ships a
+  // quantized `model.safetensors` (mlx-whisper `blocks.` layout + quantization
+  // {bits:4, group_size:64}) AND a redundant weights.npz (the *.safetensors glob
+  // must ignore it) with NO tokenizer.json (vocab 51865 -> openai/whisper-medium
+  // fallback). fromDirectory must build QuantizedLinears via the context, bind
+  // the packed keys strict, and transcribe. Transcript parity vs the committed
+  // python mlx-whisper oracle (same repo, temperature=0): normalized-exact
+  // (both greedy on identical quantized weights). Skipped by default (~50 MB +
+  // tokenizer); run with `dart test -t weights --run-skipped`.
+  group('WhisperModel real mlx-community/whisper-tiny-mlx-4bit (4-bit e2e)', () {
+    test('fromDirectory (quantized) + generate() matches the mlx-whisper oracle',
+        () async {
+      const repo = 'mlx-community/whisper-tiny-mlx-4bit';
+      final cacheDir = Directory('.cache/models/whisper-tiny-4bit');
+      cacheDir.createSync(recursive: true);
+      // Only config + safetensors — NOT weights.npz (redundant; the loader's
+      // *.safetensors glob ignores it, which this download makes explicit).
+      for (final name in const <String>['config.json', 'model.safetensors']) {
+        final f = File('${cacheDir.path}/$name');
+        if (f.existsSync()) continue;
+        final res = await Process.run('curl', <String>[
+          '-fSL',
+          '-o',
+          f.path,
+          'https://huggingface.co/$repo/resolve/main/$name',
+        ]);
+        expect(res.exitCode, 0, reason: 'download $name failed: ${res.stderr}');
+      }
+
+      final modelBytes =
+          File('${cacheDir.path}/model.safetensors').lengthSync();
+
+      final loadWatch = Stopwatch()..start();
+      // Strict quantized load: tokenizer fallback -> openai/whisper-medium
+      // (n_vocab 51865). Packed keys bind via the construction-time context.
+      final model = await WhisperModel.fromDirectory(cacheDir);
+      loadWatch.stop();
+
+      final audio = await loadAudioMono16k(fixturePath('false-turn.wav'));
+      final genWatch = Stopwatch()..start();
+      final output = model.generate(
+        audio,
+        params: const SttGenerateParameters(language: 'en', temperature: 0.0),
+      );
+      genWatch.stop();
+
+      // Oracle: python mlx-whisper single-30s-window greedy decode
+      // (without_timestamps) on the SAME quantized repo — apples-to-apples with
+      // this port's Swift-faithful text-only decoder (the high-level
+      // transcribe() re-windows per segment and would shift one token; see
+      // doc/PORT_NOTES.md). Committed by tools/oracle/gen_whisper_4bit_oracle.py.
+      final oracleFile =
+          File('test/goldens/e2e/whisper/whisper_tiny_4bit_falseturn.json');
+      final oracle = (jsonDecode(
+              oracleFile.existsSync()
+                  ? oracleFile.readAsStringSync()
+                  : File('packages/mlx_audio/test/goldens/e2e/whisper/'
+                          'whisper_tiny_4bit_falseturn.json')
+                      .readAsStringSync()) as Map)
+          .cast<String, Object?>();
+      final oracleText = oracle['text'] as String;
+
+      final audioSeconds = audio.length / model.sampleRate;
+      // ignore: avoid_print
+      print('--- Whisper-tiny-mlx-4bit (4-bit) e2e ---\n'
+          'model.safetensors: ${(modelBytes / 1e6).toStringAsFixed(1)} MB | '
+          'load: ${loadWatch.elapsedMilliseconds} ms | '
+          'generate: ${genWatch.elapsedMilliseconds} ms | '
+          'audio: ${audioSeconds.toStringAsFixed(2)} s | '
+          'peak: ${output.peakMemoryUsage.toStringAsFixed(3)} GB\n'
+          '  oracle: $oracleText\n'
+          '  dart  : ${output.text}');
+
+      // Both greedy on identical quantized weights -> normalized-exact.
+      expect(normalizeTranscript(output.text), normalizeTranscript(oracleText),
+          reason: 'quantized transcript must match the mlx-whisper oracle '
+              'exactly (both greedy). oracle="$oracleText" '
+              'dart="${output.text}"');
+    }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 15)));
   });
 }

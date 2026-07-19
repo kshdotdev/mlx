@@ -1,0 +1,21 @@
+{
+  "text": "I need to know how to properly clean a cast iron skillet to avoid rust. Because the last time I tried, I think I used the wrong kind of soap and now.",
+  "language": "en",
+  "_provenance": {
+    "generator": "tools/oracle/gen_whisper_4bit_oracle.py",
+    "repo": "mlx-community/whisper-tiny-mlx-4bit",
+    "wav": "false-turn.wav",
+    "language": "en",
+    "temperature": 0.0,
+    "decode": "single-30s-window greedy, without_timestamps=True (apples-to-apples with the Swift-faithful port decoder)",
+    "transcribe_reference": " I need to know how to properly clean a cast iron skillet to avoid rust because the last time I tried I think I use the wrong kind of soap and now.",
+    "transcribe_note": "high-level transcribe() re-windows per segment + runs timestamp rules; may differ by one windowing-artifact token from the single-window decode the port matches",
+    "wav_float_convention": "int16 / 32768.0",
+    "versions": {
+      "mlx": "0.31.1",
+      "mlx-whisper": "0.4.3",
+      "numpy": "2.4.6",
+      "scipy": "1.18.0"
+    }
+  }
+}

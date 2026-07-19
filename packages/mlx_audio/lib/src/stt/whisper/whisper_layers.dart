@@ -32,13 +32,18 @@ import 'whisper_config.dart';
 /// self/cross-attention. Whisper omits the bias on `k_proj`; all other
 /// projections carry bias. Scaling is `headDim^-0.5`.
 class WhisperAttention extends Module {
-  WhisperAttention({required this.embedDim, required this.numHeads})
-      : headDim = embedDim ~/ numHeads,
+  WhisperAttention({
+    required this.embedDim,
+    required this.numHeads,
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  })  : headDim = embedDim ~/ numHeads,
         scaling = math.pow(embedDim ~/ numHeads, -0.5).toDouble() {
-    child('q_proj', Linear(embedDim, embedDim));
-    child('k_proj', Linear(embedDim, embedDim, bias: false));
-    child('v_proj', Linear(embedDim, embedDim));
-    child('out_proj', Linear(embedDim, embedDim));
+    child('q_proj', quant.makeLinear('$path.q_proj', embedDim, embedDim));
+    child('k_proj',
+        quant.makeLinear('$path.k_proj', embedDim, embedDim, bias: false));
+    child('v_proj', quant.makeLinear('$path.v_proj', embedDim, embedDim));
+    child('out_proj', quant.makeLinear('$path.out_proj', embedDim, embedDim));
   }
 
   final int embedDim;
@@ -46,10 +51,10 @@ class WhisperAttention extends Module {
   final int headDim;
   final double scaling;
 
-  Linear get qProj => childOf('q_proj')! as Linear;
-  Linear get kProj => childOf('k_proj')! as Linear;
-  Linear get vProj => childOf('v_proj')! as Linear;
-  Linear get outProj => childOf('out_proj')! as Linear;
+  LinearLike get qProj => childOf('q_proj')! as LinearLike;
+  LinearLike get kProj => childOf('k_proj')! as LinearLike;
+  LinearLike get vProj => childOf('v_proj')! as LinearLike;
+  LinearLike get outProj => childOf('out_proj')! as LinearLike;
 
   /// Runs attention with optional cached K/V (the decoder's autoregressive
   /// path). Returns `(output, keys, values)` — the caller owns all three and,
@@ -122,25 +127,33 @@ class WhisperAttention extends Module {
 /// One pre-norm encoder block: self-attn (self_attn_layer_norm → attn → res)
 /// then FFN (final_layer_norm → fc2(gelu(fc1)) → res).
 class WhisperEncoderLayer extends Module {
-  WhisperEncoderLayer(WhisperConfig config) {
+  WhisperEncoderLayer(
+    WhisperConfig config, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) {
     child(
       'self_attn',
       WhisperAttention(
         embedDim: config.dModel,
         numHeads: config.encoderAttentionHeads,
+        quant: quant,
+        path: '$path.self_attn',
       ),
     );
     child('self_attn_layer_norm', LayerNorm(config.dModel));
-    child('fc1', Linear(config.dModel, config.encoderFfnDim));
-    child('fc2', Linear(config.encoderFfnDim, config.dModel));
+    child('fc1',
+        quant.makeLinear('$path.fc1', config.dModel, config.encoderFfnDim));
+    child('fc2',
+        quant.makeLinear('$path.fc2', config.encoderFfnDim, config.dModel));
     child('final_layer_norm', LayerNorm(config.dModel));
   }
 
   WhisperAttention get _selfAttn => childOf('self_attn')! as WhisperAttention;
   LayerNorm get _selfAttnLayerNorm =>
       childOf('self_attn_layer_norm')! as LayerNorm;
-  Linear get _fc1 => childOf('fc1')! as Linear;
-  Linear get _fc2 => childOf('fc2')! as Linear;
+  LinearLike get _fc1 => childOf('fc1')! as LinearLike;
+  LinearLike get _fc2 => childOf('fc2')! as LinearLike;
   LayerNorm get _finalLayerNorm => childOf('final_layer_norm')! as LayerNorm;
 
   /// Runs the block over [x] `[B, T, d]`. Does not dispose [x] (the caller owns
@@ -172,17 +185,22 @@ class WhisperEncoderLayer extends Module {
 /// positional embedding → pre-norm blocks → final `layer_norm`. A 3000-frame mel
 /// window becomes 1500 positions (the fixture: 120 → 60).
 class WhisperEncoder extends Module {
-  WhisperEncoder(WhisperConfig config) : _config = config {
+  WhisperEncoder(
+    WhisperConfig config, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) : _config = config {
     final d = config.dModel;
     child(
       'conv1',
       Conv1d(config.numMelBins, d, 3, stride: 1, padding: 1),
     );
     child('conv2', Conv1d(d, d, 3, stride: 2, padding: 1));
-    child('embed_positions', Embedding(config.maxSourcePositions, d));
+    child('embed_positions',
+        quant.makeEmbedding('$path.embed_positions', config.maxSourcePositions, d));
     children('layers', <WhisperEncoderLayer>[
       for (var i = 0; i < config.encoderLayers; i++)
-        WhisperEncoderLayer(config),
+        WhisperEncoderLayer(config, quant: quant, path: '$path.layers.$i'),
     ]);
     child('layer_norm', LayerNorm(d));
   }
@@ -191,7 +209,8 @@ class WhisperEncoder extends Module {
 
   Conv1d get _conv1 => childOf('conv1')! as Conv1d;
   Conv1d get _conv2 => childOf('conv2')! as Conv1d;
-  Embedding get embedPositions => childOf('embed_positions')! as Embedding;
+  EmbeddingLike get embedPositions =>
+      childOf('embed_positions')! as EmbeddingLike;
   LayerNorm get _layerNorm => childOf('layer_norm')! as LayerNorm;
 
   List<WhisperEncoderLayer> get _layers => <WhisperEncoderLayer>[
@@ -261,20 +280,34 @@ class WhisperLayerCache {
 /// One pre-norm decoder block: masked self-attn (+ growing cache) → cross-attn
 /// (encoder K/V computed once, then reused) → FFN.
 class WhisperDecoderLayer extends Module {
-  WhisperDecoderLayer(WhisperConfig config) {
+  WhisperDecoderLayer(
+    WhisperConfig config, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) {
     final d = config.dModel;
     child(
       'self_attn',
-      WhisperAttention(embedDim: d, numHeads: config.decoderAttentionHeads),
+      WhisperAttention(
+        embedDim: d,
+        numHeads: config.decoderAttentionHeads,
+        quant: quant,
+        path: '$path.self_attn',
+      ),
     );
     child('self_attn_layer_norm', LayerNorm(d));
     child(
       'encoder_attn',
-      WhisperAttention(embedDim: d, numHeads: config.decoderAttentionHeads),
+      WhisperAttention(
+        embedDim: d,
+        numHeads: config.decoderAttentionHeads,
+        quant: quant,
+        path: '$path.encoder_attn',
+      ),
     );
     child('encoder_attn_layer_norm', LayerNorm(d));
-    child('fc1', Linear(d, config.decoderFfnDim));
-    child('fc2', Linear(config.decoderFfnDim, d));
+    child('fc1', quant.makeLinear('$path.fc1', d, config.decoderFfnDim));
+    child('fc2', quant.makeLinear('$path.fc2', config.decoderFfnDim, d));
     child('final_layer_norm', LayerNorm(d));
   }
 
@@ -285,8 +318,8 @@ class WhisperDecoderLayer extends Module {
       childOf('encoder_attn')! as WhisperAttention;
   LayerNorm get _encoderAttnLayerNorm =>
       childOf('encoder_attn_layer_norm')! as LayerNorm;
-  Linear get _fc1 => childOf('fc1')! as Linear;
-  Linear get _fc2 => childOf('fc2')! as Linear;
+  LinearLike get _fc1 => childOf('fc1')! as LinearLike;
+  LinearLike get _fc2 => childOf('fc2')! as LinearLike;
   LayerNorm get _finalLayerNorm => childOf('final_layer_norm')! as LayerNorm;
 
   /// Runs the block over [x] `[1, Tnew, d]`. Mutates [cache] in place (self K/V
@@ -373,21 +406,28 @@ class WhisperDecoderLayer extends Module {
 /// `[startPosition, start+Tnew)`) → pre-norm blocks → final `layer_norm`.
 /// Vocabulary projection is the tied embedding matrix (`projectToVocab`).
 class WhisperDecoder extends Module {
-  WhisperDecoder(WhisperConfig config) : _config = config {
+  WhisperDecoder(
+    WhisperConfig config, {
+    QuantizationContext quant = QuantizationContext.none,
+    String path = '',
+  }) : _config = config {
     final d = config.dModel;
-    child('embed_tokens', Embedding(config.vocabSize, d));
-    child('embed_positions', Embedding(config.maxTargetPositions, d));
+    child('embed_tokens',
+        quant.makeEmbedding('$path.embed_tokens', config.vocabSize, d));
+    child('embed_positions',
+        quant.makeEmbedding('$path.embed_positions', config.maxTargetPositions, d));
     children('layers', <WhisperDecoderLayer>[
       for (var i = 0; i < config.decoderLayers; i++)
-        WhisperDecoderLayer(config),
+        WhisperDecoderLayer(config, quant: quant, path: '$path.layers.$i'),
     ]);
     child('layer_norm', LayerNorm(d));
   }
 
   final WhisperConfig _config;
 
-  Embedding get embedTokens => childOf('embed_tokens')! as Embedding;
-  Embedding get embedPositions => childOf('embed_positions')! as Embedding;
+  EmbeddingLike get embedTokens => childOf('embed_tokens')! as EmbeddingLike;
+  EmbeddingLike get embedPositions =>
+      childOf('embed_positions')! as EmbeddingLike;
   LayerNorm get _layerNorm => childOf('layer_norm')! as LayerNorm;
 
   List<WhisperDecoderLayer> get _layers => <WhisperDecoderLayer>[
@@ -450,8 +490,15 @@ class WhisperDecoder extends Module {
 
   /// Projects hidden states `[..., d]` to vocab logits `[..., vocabSize]` using
   /// the tied embedding matrix (`hidden @ embed_tokens.weight.T`; no `proj_out`).
+  ///
+  /// When `embed_tokens` was quantized ([QuantizedEmbedding]) the projection
+  /// routes through its packed [QuantizedEmbedding.asLinear] (the tied-head path
+  /// Q1 built) — never dequantizing the whole [51865, d] table just to project.
+  /// Otherwise it is the plain float matmul against the transposed table.
   MlxArray projectToVocab(MlxArray hidden) {
-    final w = embedTokens.paramOf('weight')!; // [vocab, d]
+    final emb = embedTokens;
+    if (emb is QuantizedEmbedding) return emb.asLinear(hidden);
+    final w = emb.paramOf('weight')!; // [vocab, d]
     final wt = w.transposed(<int>[1, 0]); // [d, vocab]
     final out = matmul(hidden, wt);
     wt.dispose();

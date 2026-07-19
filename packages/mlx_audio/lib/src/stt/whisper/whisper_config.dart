@@ -10,6 +10,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:mlx/mlx.dart';
+
 // --- Typed JSON accessors (strict-cast friendly) ----------------------------
 
 int? _int(Map<String, Object?> m, String key) => (m[key] as num?)?.toInt();
@@ -65,6 +67,7 @@ class WhisperConfig {
     this.padTokenId = 50257,
     this.decoderStartTokenId = 50258,
     this.scaleEmbedding = false,
+    this.quantization,
   });
 
   final String modelType;
@@ -88,6 +91,17 @@ class WhisperConfig {
   final int decoderStartTokenId;
 
   final bool scaleEmbedding;
+
+  /// The quantization block when the checkpoint is quantized, else `null`.
+  ///
+  /// OUR EXTENSION over the upstream Swift, which has no Whisper quant path.
+  /// mlx-whisper 4-/8-bit repos carry a compact `quantization: {bits, group_size}`
+  /// (no `mode` → affine default); the `quantization_config` alias is accepted
+  /// too (the Swift's Cohere pattern). See doc/PORT_NOTES.md.
+  final PerLayerQuantization? quantization;
+
+  /// Whether this config describes a quantized checkpoint.
+  bool get isQuantized => quantization != null;
 
   /// Parses a config map, applying the Swift `init(from:)` fallback chains.
   ///
@@ -128,6 +142,7 @@ class WhisperConfig {
       decoderStartTokenId:
           _firstInt(json, const ['decoder_start_token_id'], 50258),
       scaleEmbedding: _bool(json, 'scale_embedding') ?? false,
+      quantization: parseQuantization(json),
     );
   }
 
