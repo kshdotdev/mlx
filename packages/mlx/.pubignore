@@ -1,0 +1,13 @@
+# Files excluded from the published `mlx` package (publishing only — this does
+# not affect `dart test`, which still runs the suite locally).
+#
+# The native artifacts under native/lib/ (dylibs + the ~100 MB mlx.metallib) are
+# already excluded via the repo .gitignore; consumers provision them with
+# `dart run mlx:setup`. native/shim/ (the setup build input) and example/ are
+# intentionally kept.
+
+# Golden/smoke suite — large committed goldens, dev-only.
+test/
+
+# ffigen regeneration config — dev tooling, not used at runtime.
+ffigen.yaml
