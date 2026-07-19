@@ -8,19 +8,26 @@
 
 set -euo pipefail
 
+log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
 # --- Paths -------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-MLXC_TAG="${MLXC_TAG:-v0.6.0}"
+# Single source of truth for the pin: the `mlxcTag` constant in the Dart
+# package. `dart run mlx:setup` and the L0 drift test read the same file, so the
+# tag lives in exactly one place. MLXC_TAG in the environment still overrides it
+# (dev escape hatch).
+NATIVE_VERSION="$ROOT/packages/mlx/lib/src/ffi/native_version.dart"
+PINNED_TAG="$(sed -nE "s/^const String mlxcTag = '([^']+)';.*/\1/p" "$NATIVE_VERSION" 2>/dev/null | head -1)"
+MLXC_TAG="${MLXC_TAG:-${PINNED_TAG}}"
+[ -n "$MLXC_TAG" ] || die "Could not read mlxcTag from $NATIVE_VERSION (and MLXC_TAG is unset)."
 
 SRC="$ROOT/.cache/mlx-c"
 BUILD_DIR="$SRC/build"
 PREFIX="$ROOT/packages/mlx/native/lib"
 SHIM_SRC="$ROOT/packages/mlx/native/shim/mlxc_dart_shim.c"
-
-log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # --- 1/2. Preflight ----------------------------------------------------------
 log "Preflight checks"
