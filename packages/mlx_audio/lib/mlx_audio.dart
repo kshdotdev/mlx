@@ -105,5 +105,13 @@ export 'src/stt/whisper/whisper_fallback.dart'
         whisperTokenizerRepoForVocab,
         kWhisperTokenizerFiles;
 
+// Public TTS surface (tts/). Deliberately minimal — only the loader, the model
+// interface, its params/output, and the WAV writer (already exported above).
+// The PocketTTS internals (model, tokenizer, transformer, config, …) stay
+// unexported (pre-publish backlog), so the barrel does not grow with internals.
+export 'src/tts/tts.dart' show TTS;
+export 'src/tts/tts_model.dart'
+    show TtsModel, TtsOutput, TtsGenerateParameters;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';
