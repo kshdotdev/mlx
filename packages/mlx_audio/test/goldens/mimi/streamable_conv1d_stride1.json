@@ -1,0 +1,21 @@
+{
+  "atol": 0.0001,
+  "bias": true,
+  "causal": true,
+  "chunk": 1,
+  "dilation": 1,
+  "groups": 1,
+  "in_channels": 4,
+  "inputs": [
+    "in_0"
+  ],
+  "ksize": 7,
+  "op": "StreamableConv1d",
+  "out_channels": 6,
+  "outputs": [
+    "out_0"
+  ],
+  "pad_mode": "constant",
+  "rtol": 0.0001,
+  "stride": 1
+}

@@ -1,0 +1,19 @@
+{
+  "atol": 0.0001,
+  "bias": true,
+  "causal": true,
+  "chunk": 1,
+  "groups": 1,
+  "in_channels": 8,
+  "inputs": [
+    "in_0"
+  ],
+  "ksize": 6,
+  "op": "StreamableConvTranspose1d",
+  "out_channels": 4,
+  "outputs": [
+    "out_0"
+  ],
+  "rtol": 0.0001,
+  "stride": 3
+}

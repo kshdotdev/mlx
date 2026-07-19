@@ -3,6 +3,7 @@
 /// preparation that runs before anything touches the Metal backend.
 library;
 
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -67,6 +68,52 @@ Future<AudioData> loadAudio(String path) async {
   }
 
   return (sampleRate: wav.samplesPerSecond, samples: mono);
+}
+
+/// Encodes mono [samples] as a 32-bit IEEE-float (WAV format tag 3) byte
+/// stream at [sampleRate] Hz. No normalization or clipping — sample values are
+/// written verbatim (mirrors the Swift `saveAudioArray`), so out-of-`[-1, 1]`
+/// values round-trip exactly.
+Uint8List encodeWavFloat32(Float32List samples, int sampleRate) {
+  const numChannels = 1;
+  const bitsPerSample = 32;
+  const bytesPerSample = bitsPerSample ~/ 8;
+  final dataSize = samples.length * bytesPerSample;
+  final byteRate = sampleRate * numChannels * bytesPerSample;
+  const blockAlign = numChannels * bytesPerSample;
+
+  final buffer = ByteData(44 + dataSize);
+  void ascii(int offset, String tag) {
+    for (var i = 0; i < tag.length; i++) {
+      buffer.setUint8(offset + i, tag.codeUnitAt(i));
+    }
+  }
+
+  ascii(0, 'RIFF');
+  buffer.setUint32(4, 36 + dataSize, Endian.little); // ChunkSize
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  buffer.setUint32(16, 16, Endian.little); // Subchunk1Size (PCM/float: 16)
+  buffer.setUint16(20, 3, Endian.little); // AudioFormat 3 = IEEE float
+  buffer.setUint16(22, numChannels, Endian.little);
+  buffer.setUint32(24, sampleRate, Endian.little);
+  buffer.setUint32(28, byteRate, Endian.little);
+  buffer.setUint16(32, blockAlign, Endian.little);
+  buffer.setUint16(34, bitsPerSample, Endian.little);
+  ascii(36, 'data');
+  buffer.setUint32(40, dataSize, Endian.little); // Subchunk2Size
+  var offset = 44;
+  for (final s in samples) {
+    buffer.setFloat32(offset, s, Endian.little);
+    offset += bytesPerSample;
+  }
+  return buffer.buffer.asUint8List();
+}
+
+/// Writes mono [samples] to [path] as a 32-bit IEEE-float WAV at [sampleRate]
+/// Hz (no normalization/clipping). Mirrors the Swift `saveAudioArray`.
+void writeWavFloat32(String path, Float32List samples, int sampleRate) {
+  File(path).writeAsBytesSync(encodeWavFloat32(samples, sampleRate));
 }
 
 double _sinc(double x) {

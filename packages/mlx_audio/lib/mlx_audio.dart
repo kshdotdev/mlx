@@ -30,7 +30,16 @@ export 'src/core/dsp.dart'
 
 // Host-side audio I/O (audio_io.dart).
 export 'src/core/audio_io.dart'
-    show AudioData, loadAudio, resample, loadAudioMono16k;
+    show
+        AudioData,
+        loadAudio,
+        resample,
+        loadAudioMono16k,
+        writeWavFloat32,
+        encodeWavFloat32;
+
+// Mimi neural audio codec (codecs/mimi) — PocketTTS streaming decode.
+export 'src/codecs/mimi/mimi.dart';
 
 // Hugging Face snapshot downloader (core/hf_hub.dart).
 export 'src/core/hf_hub.dart'

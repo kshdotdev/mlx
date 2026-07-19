@@ -1,0 +1,40 @@
+{
+  "channels": 1,
+  "encoder_frame_rate": 16.0,
+  "frame_rate": 8.0,
+  "quantizer": {
+    "dimension": 64,
+    "output_dimension": 64
+  },
+  "sample_rate": 1920,
+  "seanet": {
+    "channels": 1,
+    "compress": 2,
+    "dilation_base": 2,
+    "dimension": 64,
+    "kernel_size": 7,
+    "last_kernel_size": 3,
+    "n_filters": 8,
+    "n_residual_layers": 1,
+    "pad_mode": "constant",
+    "ratios": [
+      6,
+      5,
+      4
+    ],
+    "residual_kernel_size": 3
+  },
+  "transformer": {
+    "context": 4,
+    "d_model": 64,
+    "dim_feedforward": 128,
+    "input_dimension": 64,
+    "layer_scale": 0.01,
+    "max_period": 10000.0,
+    "num_heads": 4,
+    "num_layers": 2,
+    "output_dimensions": [
+      64
+    ]
+  }
+}
