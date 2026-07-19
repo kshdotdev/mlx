@@ -84,6 +84,74 @@ abstract class Module {
     }
   }
 
+  /// A flat map from dotted path to every **leaf module** in the subtree — a
+  /// module that registers no child modules of its own (only parameters).
+  ///
+  /// Ports Swift MLXNN's `leafModules()` (the `isLeafModuleNoChildren` filter):
+  /// it recurses through container modules and stops at the modules that hold
+  /// weights (Linear, Embedding, LayerNorm, ...). Keys are the same dotted paths
+  /// [parameters] uses, including list-child indices (`blocks.0.lin1`). The root
+  /// itself is never included (it is `this`, not a descendant). This is what
+  /// [quantizeModel] walks to decide which leaves to swap.
+  Map<String, Module> leafModules() {
+    final out = <String, Module>{};
+    _collectLeafModules('', out);
+    return out;
+  }
+
+  void _collectLeafModules(String prefix, Map<String, Module> out) {
+    for (final entry in _registry.entries) {
+      final value = entry.value;
+      if (value is! Module) continue;
+      final key = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
+      if (value._hasChildModules) {
+        value._collectLeafModules(key, out);
+      } else {
+        out[key] = value;
+      }
+    }
+  }
+
+  bool get _hasChildModules => _registry.values.any((v) => v is Module);
+
+  /// Replaces the child module registered at the dotted [path] with
+  /// [replacement], preserving registration order.
+  ///
+  /// Navigates by longest-registry-key match so list-child index paths
+  /// (`blocks.0` / `blocks.0.lin1`) resolve even though [children] stores them
+  /// as single dotted keys. Throws [ArgumentError] if [path] names no child
+  /// module. This is the structural half of the quantize-before-load flow: it
+  /// swaps `Linear`→`QuantizedLinear` in place BEFORE weights are bound, so a
+  /// subsequent strict [update] binds the packed keys.
+  void replaceModule(String path, Module replacement) {
+    final located = _locate(path);
+    if (located == null) {
+      throw ArgumentError("replaceModule: no child module at '$path'.");
+    }
+    final (owner, localKey) = located;
+    owner._registry[localKey] = replacement;
+  }
+
+  /// Resolves [path] to the `(owner, localKey)` of the child **module** it
+  /// names, or `null` if it names nothing or names a parameter. Registry keys
+  /// may themselves contain dots (list children), so the longest matching key
+  /// wins at each level.
+  (Module, String)? _locate(String path) {
+    String? best;
+    for (final key in _registry.keys) {
+      if (path == key || path.startsWith('$key.')) {
+        if (best == null || key.length > best.length) best = key;
+      }
+    }
+    if (best == null) return null;
+    if (best == path) {
+      return _registry[best] is Module ? (this, best) : null;
+    }
+    final child = _registry[best];
+    if (child is! Module) return null;
+    return child._locate(path.substring(best.length + 1));
+  }
+
   /// Assigns leaf parameters from [flat] (dotted-path keyed) into this tree.
   ///
   /// When [strict] (the default) both sets of anomalies are reported together

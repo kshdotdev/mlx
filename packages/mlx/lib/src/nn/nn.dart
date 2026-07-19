@@ -10,4 +10,11 @@ export 'embedding.dart' show Embedding;
 export 'linear.dart' show Linear;
 export 'module.dart' show Module;
 export 'norm.dart' show BatchNorm, LayerNorm;
+export 'quantization_config.dart'
+    show
+        Quantization,
+        PerLayerQuantization,
+        quantizeModel,
+        validateQuantizedWeights;
+export 'quantized.dart' show QuantizedLinear, QuantizedEmbedding;
 export 'rnn.dart' show LSTM;
