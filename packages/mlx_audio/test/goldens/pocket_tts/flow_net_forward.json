@@ -1,0 +1,14 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_c",
+    "in_s",
+    "in_t",
+    "in_x"
+  ],
+  "op": "SimpleMLPAdaLN",
+  "outputs": [
+    "out_0"
+  ],
+  "rtol": 0.0001
+}

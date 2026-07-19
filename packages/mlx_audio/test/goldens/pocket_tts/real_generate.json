@@ -1,0 +1,41 @@
+{
+  "atol": 0.0001,
+  "atol_waveform": 0.001,
+  "chunk_tokens": [
+    [
+      2994,
+      262,
+      285,
+      277,
+      267,
+      1115,
+      272,
+      265,
+      1456,
+      603,
+      597,
+      854,
+      854,
+      640,
+      1836,
+      263
+    ]
+  ],
+  "chunks": [
+    "Hello, this is a test of the PocketTTS model."
+  ],
+  "duration_sec": 3.68,
+  "inputs": [],
+  "op": "PocketTTSModel.generate(real)",
+  "outputs": [
+    "out_latents",
+    "out_waveform"
+  ],
+  "rms": 0.10213284939527512,
+  "rtol": 0.0001,
+  "samples": 88320,
+  "seed": 1234,
+  "temp": 0.7,
+  "text": "Hello, this is a test of the PocketTTS model.",
+  "voice": "alba"
+}

@@ -1,0 +1,68 @@
+{
+  "flow_lm": {
+    "dtype": "float32",
+    "flow": {
+      "depth": 2,
+      "dim": 64
+    },
+    "lookup_table": {
+      "dim": 128,
+      "n_bins": 100,
+      "tokenizer": "sentencepiece",
+      "tokenizer_path": "dummy"
+    },
+    "transformer": {
+      "d_model": 128,
+      "hidden_scale": 4,
+      "max_period": 10000,
+      "num_heads": 4,
+      "num_layers": 2
+    },
+    "weights_path": null
+  },
+  "mimi": {
+    "channels": 1,
+    "dtype": "float32",
+    "frame_rate": 8.0,
+    "quantizer": {
+      "dimension": 32,
+      "output_dimension": 64
+    },
+    "sample_rate": 1920,
+    "seanet": {
+      "channels": 1,
+      "compress": 2,
+      "dilation_base": 2,
+      "dimension": 64,
+      "kernel_size": 7,
+      "last_kernel_size": 3,
+      "n_filters": 8,
+      "n_residual_layers": 1,
+      "pad_mode": "constant",
+      "ratios": [
+        6,
+        5,
+        4
+      ],
+      "residual_kernel_size": 3
+    },
+    "transformer": {
+      "context": 4,
+      "d_model": 64,
+      "dim_feedforward": 128,
+      "input_dimension": 64,
+      "layer_scale": 0.01,
+      "max_period": 10000.0,
+      "num_heads": 4,
+      "num_layers": 2,
+      "output_dimensions": [
+        64
+      ]
+    },
+    "weights_path": null
+  },
+  "model_path": null,
+  "model_type": "pocket_tts",
+  "weights_path": null,
+  "weights_path_without_voice_cloning": null
+}

@@ -1,0 +1,236 @@
+{
+  "authority": "sentencepiece (kyutai tokenizer.model) == oracle",
+  "cases": {
+    "ascii": {
+      "ids": [
+        2994,
+        262,
+        285,
+        277,
+        267,
+        1115,
+        272,
+        265,
+        1456,
+        603,
+        597,
+        854,
+        854,
+        640,
+        1836,
+        263
+      ],
+      "text": "Hello, this is a test of the PocketTTS model.",
+      "tokenizers_ids": [
+        2994,
+        262,
+        285,
+        277,
+        267,
+        1115,
+        272,
+        265,
+        1456,
+        603,
+        597,
+        854,
+        854,
+        640,
+        1836,
+        263
+      ]
+    },
+    "byte_fallback": {
+      "ids": [
+        1574,
+        3033,
+        260,
+        244,
+        163,
+        156,
+        132,
+        269,
+        260,
+        234,
+        192,
+        166,
+        233,
+        177,
+        155,
+        1833
+      ],
+      "text": "emoji 😀 and 漢字 mix",
+      "tokenizers_ids": [
+        1574,
+        3033,
+        260,
+        0,
+        269,
+        260,
+        0,
+        1833
+      ]
+    },
+    "digits": {
+      "ids": [
+        1035,
+        1205,
+        260,
+        543,
+        543,
+        309,
+        260,
+        450,
+        3244,
+        450,
+        316,
+        401,
+        283,
+        263
+      ],
+      "text": "Order 66 at 3:30pm.",
+      "tokenizers_ids": [
+        1035,
+        1205,
+        260,
+        543,
+        543,
+        309,
+        260,
+        450,
+        3244,
+        450,
+        316,
+        401,
+        283,
+        263
+      ]
+    },
+    "prepared_prompt": {
+      "ids": [
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        1445,
+        310,
+        263
+      ],
+      "text": "        Hi there.",
+      "tokenizers_ids": [
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        1445,
+        310,
+        263
+      ]
+    },
+    "sentence_end_tokens": {
+      "ids": [
+        260,
+        263,
+        682,
+        799,
+        292
+      ],
+      "text": ".!...?",
+      "tokenizers_ids": [
+        260,
+        263,
+        682,
+        799,
+        292
+      ]
+    },
+    "unicode_accents": {
+      "ids": [
+        1130,
+        601,
+        745,
+        772,
+        745,
+        1000,
+        2112,
+        1451,
+        483,
+        260,
+        3133,
+        913,
+        199,
+        179,
+        314,
+        1278,
+        2467,
+        1487,
+        263
+      ],
+      "text": "Café déjà vu — naïve façade.",
+      "tokenizers_ids": [
+        1130,
+        601,
+        745,
+        772,
+        745,
+        1000,
+        2112,
+        1451,
+        483,
+        260,
+        3133,
+        913,
+        0,
+        314,
+        1278,
+        2467,
+        1487,
+        263
+      ]
+    },
+    "whitespace": {
+      "ids": [
+        260,
+        260,
+        947,
+        307,
+        260,
+        260,
+        321,
+        260,
+        14,
+        2009,
+        260,
+        260
+      ],
+      "text": "  spaced   out \n text  ",
+      "tokenizers_ids": [
+        260,
+        947,
+        307,
+        260,
+        260,
+        321,
+        260,
+        0,
+        2009,
+        260,
+        260
+      ]
+    }
+  },
+  "note": "Dart matches sentencepiece; HF tokenizers diverges on: unicode_accents, byte_fallback, prepared_prompt, whitespace",
+  "tokenizers_divergences": [
+    "unicode_accents",
+    "byte_fallback",
+    "prepared_prompt",
+    "whitespace"
+  ]
+}

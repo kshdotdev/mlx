@@ -1,0 +1,21 @@
+{
+  "atol": 0.0001,
+  "atol_waveform": 0.001,
+  "inputs": [],
+  "num_frames": 6,
+  "op": "PocketTTSModel.generate(fixture)",
+  "outputs": [
+    "out_latents",
+    "out_waveform"
+  ],
+  "rtol": 0.0001,
+  "seed": 42,
+  "tokens": [
+    5,
+    12,
+    7,
+    3,
+    99,
+    1
+  ]
+}

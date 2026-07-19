@@ -1,0 +1,17 @@
+{
+  "atol": 0.0001,
+  "eos_threshold": -4.0,
+  "inputs": [
+    "in_sequence",
+    "in_text_embeddings"
+  ],
+  "lsd_decode_steps": 1,
+  "op": "FlowLMModel.__call__",
+  "outputs": [
+    "out_iseos",
+    "out_latent"
+  ],
+  "rtol": 0.0001,
+  "seed": 1234,
+  "temp": 0.7
+}

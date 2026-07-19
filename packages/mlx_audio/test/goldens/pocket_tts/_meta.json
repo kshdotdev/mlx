@@ -1,0 +1,12 @@
+{
+  "generator": "tools/oracle/gen_pocket_goldens.py",
+  "notes": "Fixture built from the oracle classes with a stub tokenizer. _expand_flow_cache omitted in the Dart port (numerically inert). split_into_best_sentences drops the first id of encode('.!...?') (python behaviour). Weights are bf16 in the checkpoint; both oracle and Dart compute in fp32.",
+  "oracle": "mlx_audio.tts.models.pocket_tts",
+  "real_repo": "mlx-community/pocket-tts",
+  "versions": {
+    "mlx": "0.31.1",
+    "mlx-audio": "0.4.5",
+    "tokenizers": "0.22.2"
+  },
+  "voice_repo": "kyutai/pocket-tts-without-voice-cloning@d4fdd22ae8c8e1cb3634e150ebeff1dab2d16df3"
+}
