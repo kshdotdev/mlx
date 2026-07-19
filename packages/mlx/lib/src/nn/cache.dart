@@ -97,16 +97,10 @@ class KvCacheSimple {
     return trimmed;
   }
 
-  /// The live `(keys, values)` region, or null if empty. Mirrors python's
-  /// `state`: returns the full buffers when `offset == capacity`, else a slice.
+  /// The live `(keys, values)` region `[.., ..offset, ..]`, or null if empty
+  /// (python's `state`).
   (MlxArray, MlxArray)? get state {
     if (keys == null) return null;
-    if (offset == keys!.shape[2]) {
-      return (
-        keys!.sliceAxis(2, begin: 0, end: offset),
-        values!.sliceAxis(2, begin: 0, end: offset),
-      );
-    }
     return (
       keys!.sliceAxis(2, begin: 0, end: offset),
       values!.sliceAxis(2, begin: 0, end: offset),
