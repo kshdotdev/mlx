@@ -1,0 +1,14 @@
+{
+  "op": "prepare_text_prompt + split_into_best_sentences",
+  "authority": "python oracle (mlx_audio.tts.models.pocket_tts) + kyutai sentencepiece",
+  "note": "Fast text-path golden for a preparation-transforming multi-sentence input: the first char is capitalized (the -> The), a terminal '.' is appended (work -> work.), and the 74-token body splits into TWO chunks. Verified byte-identical between the Dart port and the oracle; the committed tokenizer.json (fixtures/pocket_tokenizer) agrees with sentencepiece on this ASCII text.",
+  "text": "the ancient clockmaker carefully repaired the broken golden watch in his crowded little workshop beside the river. every single morning he opened the creaking wooden door and warmly greeted the curious young children who gathered outside to quietly watch him work",
+  "prepared": "The ancient clockmaker carefully repaired the broken golden watch in his crowded little workshop beside the river. every single morning he opened the creaking wooden door and warmly greeted the curious young children who gathered outside to quietly watch him work.",
+  "frames_after_eos_guess": 1,
+  "num_words": 41,
+  "num_chunks": 2,
+  "chunks": [
+    "The ancient clockmaker carefully repaired the broken golden watch in his crowded little workshop beside the river.",
+    "every single morning he opened the creaking wooden door and warmly greeted the curious young children who gathered outside to quietly watch him work."
+  ]
+}

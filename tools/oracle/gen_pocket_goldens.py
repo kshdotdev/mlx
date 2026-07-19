@@ -287,6 +287,77 @@ def gen_tokenizer_ids():
           f"tokenizers diverges on: {diverged}")
 
 
+# --------------------------------------------------------------------------
+# (a2) prepare_text_prompt + split_into_best_sentences on a preparation-
+# transforming multi-sentence text (fast text-path golden; no RNG).
+# --------------------------------------------------------------------------
+PREPARE_SPLIT_TEXT = (
+    "the ancient clockmaker carefully repaired the broken golden watch in his "
+    "crowded little workshop beside the river. every single morning he opened "
+    "the creaking wooden door and warmly greeted the curious young children "
+    "who gathered outside to quietly watch him work"
+)
+
+
+def gen_prepare_split():
+    """Golden for the generate() text path (capitalize + append '.' + split).
+
+    The fixture model cannot host a real tokenizer (n_bins=100 vs 4000-vocab),
+    so the fixture-model audio path is covered by real_generate + the e2e
+    round-trip; this deterministic text-path golden covers the preparation +
+    multi-chunk split in the fast suite. Uses the model's real sentencepiece
+    tokenizer (the oracle authority; the committed tokenizer.json agrees on
+    this ASCII text)."""
+    import sentencepiece
+    from huggingface_hub import hf_hub_download
+
+    import mlx.core as _mx
+    from mlx_audio.tts.models.pocket_tts.conditioners import TokenizedText
+    from mlx_audio.tts.models.pocket_tts.pocket_tts import (
+        prepare_text_prompt,
+        split_into_best_sentences,
+    )
+
+    sp_path = hf_hub_download(
+        repo_id="kyutai/pocket-tts-without-voice-cloning",
+        filename="tokenizer.model",
+        revision="d4fdd22ae8c8e1cb3634e150ebeff1dab2d16df3",
+    )
+    sp = sentencepiece.SentencePieceProcessor(sp_path)
+
+    class _Tok:
+        def __call__(self, text):
+            return TokenizedText(_mx.array([sp.encode(text, out_type=int)],
+                                           dtype=_mx.int32))
+
+        def decode(self, ids):
+            return sp.decode(ids)
+
+    prepared, guess = prepare_text_prompt(PREPARE_SPLIT_TEXT)
+    chunks = split_into_best_sentences(_Tok(), PREPARE_SPLIT_TEXT)
+    out = {
+        "op": "prepare_text_prompt + split_into_best_sentences",
+        "authority": "python oracle (mlx_audio.tts.models.pocket_tts) + "
+        "kyutai sentencepiece",
+        "note": (
+            "Fast text-path golden for a preparation-transforming multi-sentence "
+            "input: the first char is capitalized (the -> The), a terminal '.' is "
+            "appended (work -> work.), and the body splits into TWO chunks. The "
+            "committed tokenizer.json agrees with sentencepiece on this ASCII text."
+        ),
+        "text": PREPARE_SPLIT_TEXT,
+        "prepared": prepared,
+        "frames_after_eos_guess": guess,
+        "num_words": len(prepared.split()),
+        "num_chunks": len(chunks),
+        "chunks": chunks,
+    }
+    with open(os.path.join(GOLD, "prepare_split.json"), "w") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"  wrote golden prepare_split ({len(chunks)} chunks)")
+
+
 def prepared_text(text):
     """Replicate the oracle `prepare_text_prompt` (for the golden text only)."""
     text = text.strip().replace("\n", " ").replace("\r", " ").replace("  ", " ")
@@ -608,6 +679,8 @@ def main():
     model, voice = build_fixture_model()
     print("Tokenizer ids ...")
     gen_tokenizer_ids()
+    print("Prepare + split text-path golden ...")
+    gen_prepare_split()
     print("Module goldens ...")
     gen_backbone(model)
     gen_flow_net(model)
