@@ -85,5 +85,16 @@ export 'src/stt/parakeet/parakeet_tokenizer.dart' show ParakeetTokenizer;
 export 'src/stt/parakeet/parakeet_model.dart'
     show ParakeetTdtModel, EncodeResult;
 
+// Whisper config + model (stt/whisper/).
+export 'src/stt/whisper/whisper_config.dart'
+    show WhisperConfig, WhisperGenerationConfig, WhisperAudioConfig;
+export 'src/stt/whisper/whisper_model.dart'
+    show WhisperModel, WhisperWeightFormat;
+export 'src/stt/whisper/whisper_fallback.dart'
+    show
+        downloadWhisperTokenizer,
+        whisperTokenizerRepoForVocab,
+        kWhisperTokenizerFiles;
+
 /// The package version, mirrored from `pubspec.yaml`.
 const String packageVersion = '0.1.0';

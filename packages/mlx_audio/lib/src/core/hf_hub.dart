@@ -72,6 +72,10 @@ class _HubFile {
 /// - [cacheRoot]: overrides the cache root (else `MLX_AUDIO_CACHE` env, else
 ///   `$HOME/.cache/mlx-audio-dart`). The snapshot lands at
 ///   `<root>/models/<repo with / -> -->`.
+/// - [destination]: downloads directly into this directory instead of the
+///   computed `<root>/models/<repo>` snapshot dir. Used by the Whisper
+///   tokenizer fallback to isolate a `<repo>_tokenizer_only` dir (mirrors the
+///   Swift `downloadTokenizerAssets`); [cacheRoot] is then ignored.
 /// - [host]/[client]: test seams for the fake-server unit tests.
 ///
 /// Returns the snapshot directory. Throws [HubException] on auth (401/403),
@@ -82,11 +86,12 @@ Future<Directory> resolveOrDownloadModel(
   String? hfToken,
   void Function(HubProgress)? onProgress,
   Directory? cacheRoot,
+  Directory? destination,
   String host = kDefaultHubHost,
   http.Client? client,
 }) async {
   final token = _resolveToken(hfToken);
-  final modelDir = _snapshotDir(repoId, cacheRoot);
+  final modelDir = destination ?? _snapshotDir(repoId, cacheRoot);
   modelDir.createSync(recursive: true);
 
   final ownClient = client == null;
@@ -156,6 +161,14 @@ String? _resolveToken(String? hfToken) {
   if (env != null && env.isNotEmpty) return env;
   return null;
 }
+
+/// The default snapshot directory for [repoId] (`<root>/models/<sub>`, where
+/// `<sub>` is the repo id with `/` replaced by `--`). The root is [cacheRoot]
+/// (else `MLX_AUDIO_CACHE`, else `$HOME/.cache/mlx-audio-dart`). Exposed so
+/// callers (e.g. the Whisper tokenizer fallback) can derive sibling directories
+/// without duplicating the cache-root resolution.
+Directory snapshotDirectoryFor(String repoId, {Directory? cacheRoot}) =>
+    _snapshotDir(repoId, cacheRoot);
 
 Directory _snapshotDir(String repoId, Directory? cacheRoot) {
   final root = cacheRoot?.path ??

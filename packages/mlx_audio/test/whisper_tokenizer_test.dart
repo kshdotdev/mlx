@@ -132,14 +132,13 @@ void main() {
     });
   });
 
-  group('non-multilingual fallback (no generation config)', () {
+  group('non-multilingual fallback', () {
     test('is not multilingual and prompt is [sot, noTimestamps]', () {
-      // Point at a temp dir with ONLY tokenizer.json + tokenizer_config.json so
-      // langMap is still populated from added_tokens... so instead disable via an
-      // explicit English-only generation config would keep it multilingual.
-      // Here we verify the multilingual branch omits lang/task when the language
-      // is unknown for a multilingual model (already covered) and rely on the
-      // dedicated english-only construction below.
+      // Force the non-multilingual branch with an explicit generation config
+      // (isMultilingual: false). The fixture's added_tokens still hold <|xx|>
+      // language pieces, so it is the flag — not the scraped langMap — that
+      // drives the branch. A non-multilingual model emits neither a language nor
+      // a task token, so buildPromptTokens is just [sot, noTimestamps].
       final english = WhisperTokenizer.fromDirectory(
         _tokenizerDir(),
         generationConfig: const WhisperGenerationConfig(isMultilingual: false),

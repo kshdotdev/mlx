@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
 import 'package:mlx_audio/mlx_audio.dart'
-    show loadAudioMono16k, SttGenerateParameters;
+    show STT, loadAudioMono16k, SttGenerateParameters;
 import 'package:mlx_audio/src/stt/whisper/whisper_config.dart';
 import 'package:mlx_audio/src/stt/whisper/whisper_layers.dart';
 import 'package:mlx_audio/src/stt/whisper/whisper_model.dart';
@@ -335,6 +335,38 @@ void main() {
           .where((String w) => w.isNotEmpty);
       expect(words.length, greaterThanOrEqualTo(5),
           reason: 'expected >= 5 words, got: ${output.text}');
+    }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 10)));
+  });
+
+  // f16 end-to-end: mlx-community/whisper-tiny-fp16 ships F16 safetensors in the
+  // OpenAI/mlx-whisper (`.blocks.`) layout with NO tokenizer.json. STT.loadModel
+  // must (1) dispatch to Whisper, (2) load the f16 weights + synthesise the f16
+  // encoder sinusoid (the f16 dtype cast), and (3) fetch the tokenizer from the
+  // sibling openai/whisper-medium repo (vocab 51865). Skipped by default (real
+  // download); run with `dart test -t weights --run-skipped`.
+  group('WhisperModel real mlx-community/whisper-tiny-fp16 (f16 + fallback)',
+      () {
+    test('STT.loadModel dispatch + f16 mlx-whisper layout + tokenizer fallback '
+        '+ generate', () async {
+      final loaded = await STT.loadModel('mlx-community/whisper-tiny-fp16');
+      final model = loaded as WhisperModel;
+
+      final audio = await loadAudioMono16k(fixturePath('false-turn.wav'));
+      final output = model.generate(
+        audio,
+        params: const SttGenerateParameters(language: 'en'),
+      );
+
+      // ignore: avoid_print
+      print('--- Whisper-tiny-fp16 (f16) smoke ---\ntranscript: ${output.text}');
+
+      expect(output.text.trim(), isNotEmpty);
+      // f16 arithmetic differs slightly from fp32 but stays recognizable
+      // English about a cast-iron skillet.
+      final lower = output.text.toLowerCase();
+      expect(lower.contains('skillet') || lower.contains('cast iron'), isTrue,
+          reason: 'expected the f16 transcript to be coherent English, '
+              'got: ${output.text}');
     }, tags: <String>['weights'], timeout: const Timeout(Duration(minutes: 10)));
   });
 }

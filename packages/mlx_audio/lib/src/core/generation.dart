@@ -55,6 +55,33 @@ class SttGenerateParameters {
 
   /// Number of recent tokens the repetition penalty considers.
   final int repetitionContextSize;
+
+  /// Returns a copy with the given fields overridden (the rest unchanged).
+  SttGenerateParameters copyWith({
+    int? maxTokens,
+    double? temperature,
+    double? topP,
+    int? topK,
+    bool? verbose,
+    String? language,
+    double? chunkDuration,
+    double? minChunkDuration,
+    double? repetitionPenalty,
+    int? repetitionContextSize,
+  }) =>
+      SttGenerateParameters(
+        maxTokens: maxTokens ?? this.maxTokens,
+        temperature: temperature ?? this.temperature,
+        topP: topP ?? this.topP,
+        topK: topK ?? this.topK,
+        verbose: verbose ?? this.verbose,
+        language: language ?? this.language,
+        chunkDuration: chunkDuration ?? this.chunkDuration,
+        minChunkDuration: minChunkDuration ?? this.minChunkDuration,
+        repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
+        repetitionContextSize:
+            repetitionContextSize ?? this.repetitionContextSize,
+      );
 }
 
 /// A single decoded token with its aligned time span (seconds).

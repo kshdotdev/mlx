@@ -1,17 +1,19 @@
-/// `mlx_audio:transcribe` — a Parakeet-TDT speech-to-text CLI.
+/// `mlx_audio:transcribe` — a Parakeet-TDT / Whisper speech-to-text CLI.
 ///
 /// Mirrors the UX of the Swift reference CLI (`mlx-audio-swift-stt`) in a
 /// Dart-idiomatic way: same `--audio/--model/--output-path/--format/--verbose`
-/// flags and the same JSON/SRT/VTT output schema. Deviations from the Swift CLI
-/// (documented inline): `--output-path` is optional here — omit it to print the
-/// transcript to stdout — and the default `--model` is the Parakeet-TDT repo
-/// this port supports, not Qwen3-ASR.
+/// flags and the same JSON/SRT/VTT output schema. Pass `--model` to select the
+/// family: Parakeet-TDT (English, the default) or Whisper (multilingual, e.g.
+/// `openai/whisper-tiny`). Deviations from the Swift CLI (documented inline):
+/// `--output-path` is optional here — omit it to print the transcript to
+/// stdout — and the default `--model` is the Parakeet-TDT repo this port
+/// supports, not Qwen3-ASR.
 ///
 /// Usage:
 /// ```
 /// dart run mlx_audio:transcribe --audio <path> \
 ///   [--model <repo|dir>] [--output-path <stem>] \
-///   [--format txt|srt|vtt|json] [--verbose]
+///   [--format txt|srt|vtt|json] [--language <code>] [--verbose]
 /// ```
 ///
 /// Exit codes: 0 success, 64 usage error, 1 runtime failure.
@@ -34,7 +36,8 @@ Future<void> main(List<String> args) async {
     ..addOption('audio', help: 'Input audio file (WAV). Required.')
     ..addOption('model',
         defaultsTo: kSupportedModelRepo,
-        help: 'Model repo id or a local model directory.')
+        help: 'Model repo id or a local model directory. Parakeet-TDT '
+            '(default) or Whisper (e.g. openai/whisper-tiny).')
     ..addOption('output-path',
         help: 'Output path stem. The format extension is appended. '
             'Omit to print to stdout.')
@@ -42,6 +45,10 @@ Future<void> main(List<String> args) async {
         defaultsTo: 'txt',
         allowed: _formats,
         help: 'Output format.')
+    ..addOption('language',
+        help: 'Language hint (e.g. en, fr) for multilingual models like '
+            'Whisper. Whisper-tiny has no auto-detect, so omitting this yields '
+            'degenerate output; ignored by English-only Parakeet.')
     ..addFlag('verbose',
         negatable: false, help: 'Print timing statistics to stderr.')
     ..addFlag('help',
@@ -75,6 +82,7 @@ Future<void> main(List<String> args) async {
   final model = opts.option('model')!;
   final format = opts.option('format')!;
   final outputPath = opts.option('output-path');
+  final language = opts.option('language');
   final verbose = opts.flag('verbose');
 
   try {
@@ -83,6 +91,7 @@ Future<void> main(List<String> args) async {
       model: model,
       format: format,
       outputPath: outputPath,
+      language: language,
       verbose: verbose,
     );
   } on UnsupportedError catch (e) {
@@ -102,6 +111,7 @@ Future<void> _run({
   required String model,
   required String format,
   required String? outputPath,
+  required String? language,
   required bool verbose,
 }) async {
   final loadWatch = Stopwatch()..start();
@@ -115,7 +125,14 @@ Future<void> _run({
   final audioSeconds = audio.length / stt.sampleRate;
 
   final genWatch = Stopwatch()..start();
-  final output = stt.generate(audio);
+  // --language applies to multilingual models (Whisper); the English-only
+  // Parakeet ignores it. WhisperModel.generate takes params; SttModel does not.
+  final output = (stt is WhisperModel && language != null && language.isNotEmpty)
+      ? stt.generate(
+          audio,
+          params: stt.defaultGenerationParameters.copyWith(language: language),
+        )
+      : stt.generate(audio);
   genWatch.stop();
 
   final rendered = _render(output, format);
@@ -247,9 +264,10 @@ void _printUsage(ArgParser parser) {
   stderr.writeln('Usage:');
   stderr.writeln('  dart run mlx_audio:transcribe --audio <path> '
       '[--model <repo|dir>] [--output-path <stem>] '
-      '[--format txt|srt|vtt|json] [--verbose]');
+      '[--format txt|srt|vtt|json] [--language <code>] [--verbose]');
   stderr.writeln('');
-  stderr.writeln('Transcribe audio with Parakeet-TDT speech-to-text.');
+  stderr.writeln('Transcribe audio with Parakeet-TDT or Whisper '
+      'speech-to-text.');
   stderr.writeln('');
   stderr.writeln(parser.usage);
 }

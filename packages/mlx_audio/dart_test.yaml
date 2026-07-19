@@ -5,12 +5,13 @@
 # so run the suites serially. Same constraint as packages/mlx/dart_test.yaml.
 concurrency: 1
 
-# The `weights` tag guards the real-checkpoint parity test: it downloads the
-# ~1.2 GB parakeet-tdt-0.6b-v2 model.safetensors. `skip` keeps it out of the
-# default `dart test`; opt in with `dart test -t weights --run-skipped`
-# (`-t weights` alone still honours `skip`).
+# The `weights` tag guards the real-checkpoint tests: they download real model
+# safetensors (the ~1.2 GB parakeet-tdt-0.6b-v2, openai/whisper-tiny, and
+# mlx-community/whisper-tiny-fp16). `skip` keeps them out of the default
+# `dart test`; opt in with `dart test -t weights --run-skipped` (`-t weights`
+# alone still honours `skip`).
 tags:
   weights:
-    skip: "downloads the ~1.2GB parakeet-tdt-0.6b-v2 checkpoint; run with `dart test -t weights --run-skipped`"
+    skip: "downloads real model checkpoints (parakeet-tdt-0.6b-v2, whisper-tiny); run with `dart test -t weights --run-skipped`"
   e2e:
-    skip: "L4 end-to-end parity: loads the real checkpoint and runs full decode on 7 wavs; run with `dart test -t e2e --run-skipped`"
+    skip: "L4 end-to-end parity: loads the real checkpoint and runs full decode; run with `dart test -t e2e --run-skipped`"

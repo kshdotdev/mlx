@@ -12,10 +12,10 @@
 /// projection) with the additive suppression masks → argmax / temperature
 /// sampling → eot stop. Long audio is split into non-overlapping 30 s windows.
 ///
-/// The decode-and-diff streaming path, `fromPretrained`, and the tokenizer
-/// fallback DOWNLOAD are deliberately out of scope for this phase (W3): when a
-/// checkpoint dir lacks `tokenizer.json` this throws a clear error naming the
-/// `openai/whisper-*` fallback repos.
+/// When a checkpoint dir lacks `tokenizer.json` (mlx-community weight-only
+/// repos), [fromDirectory] fetches the tokenizer from the sibling
+/// `openai/whisper-*` repo by vocab size ([downloadWhisperTokenizer]). The
+/// decode-and-diff streaming path and `fromPretrained` remain out of scope.
 library;
 
 import 'dart:io';
@@ -27,6 +27,7 @@ import '../../core/generation.dart';
 import '../stt_model.dart';
 import 'whisper_audio.dart';
 import 'whisper_config.dart';
+import 'whisper_fallback.dart';
 import 'whisper_layers.dart';
 import 'whisper_tokenizer.dart';
 
@@ -264,36 +265,61 @@ class WhisperModel extends Module implements SttModel {
       s.startsWith(prefix) ? s.substring(prefix.length) : null;
 
   /// Loads a Whisper model from [dir] (`config.json` + `generation_config.json`
-  /// + one or more `*.safetensors`). Requires a local `tokenizer.json`; when
-  /// absent, throws naming the `openai/whisper-*` fallback repos (the download
-  /// itself is W3, not implemented here).
-  static Future<WhisperModel> fromDirectory(Directory dir) async {
+  /// + one or more `*.safetensors`).
+  ///
+  /// The tokenizer uses the local `tokenizer.json` when present; otherwise it is
+  /// fetched from the sibling `openai/whisper-*` repo chosen by vocab size
+  /// ([downloadWhisperTokenizer], the Swift `downloadTokenizerAssets`), and —
+  /// only if the model dir had no `generation_config.json` — the downloaded one
+  /// supplies the tokenizer's special-token ids. The model's OWN
+  /// [generationConfig] (which drives suppression in [generate]) always comes
+  /// from the model dir alone, matching the Swift. [hfToken]/[cacheRoot] apply
+  /// to the fallback download only.
+  static Future<WhisperModel> fromDirectory(
+    Directory dir, {
+    String? hfToken,
+    Directory? cacheRoot,
+  }) async {
     final configText = await File('${dir.path}/config.json').readAsString();
     final config = WhisperConfig.fromJsonString(configText);
 
-    WhisperGenerationConfig? generationConfig;
+    // From the model dir only — this becomes the model's own generationConfig.
+    WhisperGenerationConfig? modelGenerationConfig;
     final gcFile = File('${dir.path}/generation_config.json');
     if (gcFile.existsSync()) {
-      generationConfig =
+      modelGenerationConfig =
           WhisperGenerationConfig.fromJsonString(await gcFile.readAsString());
     }
 
-    final model = WhisperModel(config, generationConfig: generationConfig);
+    final model = WhisperModel(config, generationConfig: modelGenerationConfig);
     model.loadWeights(dir);
 
-    final tokenizerFile = File('${dir.path}/tokenizer.json');
-    if (!tokenizerFile.existsSync()) {
-      throw StateError(
-        'No tokenizer.json in ${dir.path}. mlx-community/whisper-* repos ship '
-        'weights only; fetch the tokenizer from the sibling openai/whisper-* '
-        'repo (whisper-tiny / -base / -small / -medium / -large-v3). The '
-        'tokenizer fallback download is deferred to W3.',
+    // Tokenizer directory + its generation config (model-dir preferred, else the
+    // downloaded fallback's — Swift precedence).
+    String tokenizerDir;
+    var tokenizerGenerationConfig = modelGenerationConfig;
+    if (File('${dir.path}/tokenizer.json').existsSync()) {
+      tokenizerDir = dir.path;
+    } else {
+      final fetched = await downloadWhisperTokenizer(
+        vocabSize: config.vocabSize,
+        hfToken: hfToken,
+        cacheRoot: cacheRoot,
       );
+      tokenizerDir = fetched.path;
+      if (tokenizerGenerationConfig == null) {
+        final fetchedGc = File('${fetched.path}/generation_config.json');
+        if (fetchedGc.existsSync()) {
+          tokenizerGenerationConfig = WhisperGenerationConfig.fromJsonString(
+              await fetchedGc.readAsString());
+        }
+      }
     }
+
     model._tokenizer = WhisperTokenizer.fromDirectory(
-      dir.path,
+      tokenizerDir,
       baseConfig: config,
-      generationConfig: generationConfig,
+      generationConfig: tokenizerGenerationConfig,
     );
     return model;
   }
@@ -335,6 +361,8 @@ class WhisperModel extends Module implements SttModel {
       );
     }
     final watch = Stopwatch()..start();
+    // Reset the high-water mark so the reported peak reflects THIS run.
+    resetPeakMemory();
     final chunks = _chunkAudioFor30sWindows(audio);
 
     final allText = <String>[];
@@ -376,6 +404,8 @@ class WhisperModel extends Module implements SttModel {
       promptTps: elapsed > 0 ? totalPromptTokens / elapsed : 0,
       generationTps: elapsed > 0 ? totalGenerationTokens / elapsed : 0,
       totalTime: elapsed,
+      // Swift `Memory.peakMemory / 1e9` (GB).
+      peakMemoryUsage: peakMemoryBytes() / 1e9,
     );
   }
 
@@ -414,8 +444,8 @@ class WhisperModel extends Module implements SttModel {
 
     final generated = <int>[];
     final beginSuppress =
-        generationConfig?.beginSuppressTokens ?? <int>[tokenizer.endOfTextId];
-    final suppress = generationConfig?.suppressTokens ?? const <int>[];
+        whisperBeginSuppressTokens(generationConfig, tokenizer.endOfTextId);
+    final suppress = whisperSuppressTokens(generationConfig);
 
     // max(1, min(params.maxTokens, maxTarget - prompt - 1)) (Swift).
     final upper = config.maxTargetPositions - promptIds.length - 1;
@@ -423,28 +453,20 @@ class WhisperModel extends Module implements SttModel {
     final maxTokens = capped < 1 ? 1 : capped;
 
     for (var step = 0; step < maxTokens; step++) {
-      // Additive -1e9 suppression masks, in order: step-0 begin-suppress, then
-      // the always-on suppress set, then everything at/after the timestamp
-      // region. `replace` disposes only owned intermediates (never the base).
-      var stepLogits = logits;
-      var owned = false;
-      void replace(MlxArray next) {
-        if (identical(next, stepLogits)) return;
-        if (owned) stepLogits.dispose();
-        stepLogits = next;
-        owned = true;
-      }
-
-      if (step == 0 && beginSuppress.isNotEmpty) {
-        replace(_suppressLogits(stepLogits, beginSuppress));
-      }
-      if (suppress.isNotEmpty) {
-        replace(_suppressLogits(stepLogits, suppress));
-      }
-      replace(_suppressFromIndex(stepLogits, tokenizer.timestampBeginId));
+      // Additive -1e9 suppression masks, in the Swift order (see
+      // whisperApplyStepSuppression): step-0 begin-suppress, the always-on
+      // suppress set, then the timestamp region. Returns the base unchanged
+      // only when nothing applied, so guard the dispose with !identical.
+      final stepLogits = whisperApplyStepSuppression(
+        logits,
+        step: step,
+        beginSuppress: beginSuppress,
+        suppress: suppress,
+        timestampBeginId: tokenizer.timestampBeginId,
+      );
 
       final nextToken = _sample(stepLogits, params.temperature);
-      if (owned) stepLogits.dispose();
+      if (!identical(stepLogits, logits)) stepLogits.dispose();
 
       if (nextToken == tokenizer.endOfTextId) break;
       generated.add(nextToken);
@@ -525,41 +547,6 @@ class WhisperModel extends Module implements SttModel {
     return value;
   }
 
-  /// Adds `-1e9` at each id in [ids] (in range) to [logits]; returns a new
-  /// array (callers only invoke this with a non-empty [ids]).
-  MlxArray _suppressLogits(MlxArray logits, List<int> ids) {
-    final length = logits.shape.last;
-    final mask = Float32List(length);
-    for (final id in ids) {
-      if (id >= 0 && id < length) mask[id] = -1e9;
-    }
-    final maskArr = MlxArray.fromFloat32(mask, <int>[length]);
-    final casted =
-        maskArr.dtype == logits.dtype ? maskArr : maskArr.astype(logits.dtype);
-    if (!identical(casted, maskArr)) maskArr.dispose();
-    final out = add(logits, casted);
-    casted.dispose();
-    return out;
-  }
-
-  /// Adds `-1e9` at every index `>= fromIndex` to [logits]. Returns [logits]
-  /// unchanged when [fromIndex] is at/beyond the vocab (the Swift no-op path).
-  MlxArray _suppressFromIndex(MlxArray logits, int fromIndex) {
-    final length = logits.shape.last;
-    if (fromIndex >= length) return logits;
-    final mask = Float32List(length);
-    for (var i = fromIndex; i < length; i++) {
-      mask[i] = -1e9;
-    }
-    final maskArr = MlxArray.fromFloat32(mask, <int>[length]);
-    final casted =
-        maskArr.dtype == logits.dtype ? maskArr : maskArr.astype(logits.dtype);
-    if (!identical(casted, maskArr)) maskArr.dispose();
-    final out = add(logits, casted);
-    casted.dispose();
-    return out;
-  }
-
   // --- Chunking -------------------------------------------------------------
 
   List<_AudioChunk> _chunkAudioFor30sWindows(Float32List audio) {
@@ -598,4 +585,85 @@ class _ChunkResult {
   final int promptTokens;
   final int generationTokens;
   final String? language;
+}
+
+// --- Logit suppression (testable helpers, ported from WhisperModel.swift) ----
+
+/// The begin-suppress token set applied at step 0: the generation config's
+/// `beginSuppressTokens` when present, else the single end-of-text id
+/// (Swift's `generationConfig?.beginSuppressTokens ?? [eot]`).
+List<int> whisperBeginSuppressTokens(
+  WhisperGenerationConfig? generationConfig,
+  int endOfTextId,
+) =>
+    generationConfig?.beginSuppressTokens ?? <int>[endOfTextId];
+
+/// The always-on suppress token set: the generation config's `suppressTokens`
+/// when present, else empty.
+List<int> whisperSuppressTokens(WhisperGenerationConfig? generationConfig) =>
+    generationConfig?.suppressTokens ?? const <int>[];
+
+/// Adds `-1e9` at each in-range id in [ids] to [logits]; returns a NEW array,
+/// or [logits] unchanged when [ids] is empty (mirrors the Swift no-op).
+MlxArray whisperSuppressLogits(MlxArray logits, List<int> ids) {
+  if (ids.isEmpty) return logits;
+  final length = logits.shape.last;
+  final mask = Float32List(length);
+  for (final id in ids) {
+    if (id >= 0 && id < length) mask[id] = -1e9;
+  }
+  return _addSuppressionMask(logits, mask);
+}
+
+/// Adds `-1e9` at every index `>= fromIndex` to [logits]; returns [logits]
+/// unchanged when [fromIndex] is at/beyond the vocab (the Swift no-op path).
+MlxArray whisperSuppressFromIndex(MlxArray logits, int fromIndex) {
+  final length = logits.shape.last;
+  if (fromIndex >= length) return logits;
+  final mask = Float32List(length);
+  for (var i = fromIndex; i < length; i++) {
+    mask[i] = -1e9;
+  }
+  return _addSuppressionMask(logits, mask);
+}
+
+/// Applies the per-step suppression stack in the Swift order: step-0
+/// begin-suppress, then the always-on [suppress] set, then the timestamp region
+/// (`>= timestampBeginId`). Never disposes [logits]; returns a new array (or
+/// [logits] itself in the — unreached in practice — case where nothing applies,
+/// so callers guard the dispose with `!identical(result, logits)`).
+MlxArray whisperApplyStepSuppression(
+  MlxArray logits, {
+  required int step,
+  required List<int> beginSuppress,
+  required List<int> suppress,
+  required int timestampBeginId,
+}) {
+  var out = logits;
+  var owned = false;
+  void replace(MlxArray next) {
+    if (identical(next, out)) return;
+    if (owned) out.dispose();
+    out = next;
+    owned = true;
+  }
+
+  if (step == 0 && beginSuppress.isNotEmpty) {
+    replace(whisperSuppressLogits(out, beginSuppress));
+  }
+  if (suppress.isNotEmpty) {
+    replace(whisperSuppressLogits(out, suppress));
+  }
+  replace(whisperSuppressFromIndex(out, timestampBeginId));
+  return out;
+}
+
+MlxArray _addSuppressionMask(MlxArray logits, Float32List mask) {
+  final maskArr = MlxArray.fromFloat32(mask, <int>[mask.length]);
+  final casted =
+      maskArr.dtype == logits.dtype ? maskArr : maskArr.astype(logits.dtype);
+  if (!identical(casted, maskArr)) maskArr.dispose();
+  final out = add(logits, casted);
+  casted.dispose();
+  return out;
 }
