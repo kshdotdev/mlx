@@ -117,9 +117,10 @@ MlxPaths _resolve() {
   if (dir != null) return _validate(dir);
 
   throw StateError(
-    'Could not locate $_libmlxcName in any known location. Tried:\n'
-    '  ${attempted.join('\n  ')}\n'
-    'Provision the native artifacts with: `$_setupCommand`.',
+    'Could not locate $_libmlxcName in any known location.\n'
+    'Run `$_setupCommand` to provision the native artifacts.\n'
+    'Tried:\n'
+    '  ${attempted.join('\n  ')}',
   );
 }
 
