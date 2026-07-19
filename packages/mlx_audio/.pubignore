@@ -8,3 +8,6 @@
 # tokenizer.json, tdt/whisper/pocket/mimi safetensors fixtures, WAVs, and
 # safetensors goldens). None belong in a consumer install.
 test/
+
+# Test-runner config — dev-only, ships alongside test/ otherwise.
+dart_test.yaml

@@ -101,6 +101,12 @@ variables**. The pin is single-sourced in
 `packages/mlx/lib/src/ffi/native_version.dart` (`mlxcTag`), shared by the setup
 command, the repo-dev `tools/build_mlx_c.sh`, and the L0 drift test.
 
+> **Maintainer note (native/shim iteration):** the loader prefers the user cache
+> (`~/Library/Caches/mlx-dart/<tag>`) over the repo's `native/lib/`, so a stale
+> cache can silently shadow a fresh repo build. When iterating on `native/shim`,
+> either clear the user cache or set `MLX_C_LIB` to the repo build's
+> `libmlxc.dylib` to force the repo artifacts.
+
 ## Package-size hygiene
 
 Each package ships a `.pubignore` that drops dev-only fixtures from installs

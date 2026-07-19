@@ -9,5 +9,8 @@
 # Golden/smoke suite — large committed goldens, dev-only.
 test/
 
+# Test-runner config — dev-only, ships alongside test/ otherwise.
+dart_test.yaml
+
 # ffigen regeneration config — dev tooling, not used at runtime.
 ffigen.yaml
