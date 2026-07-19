@@ -1,12 +1,21 @@
-# mlx-audio-dart
+# mlx (Dart)
 
-A pure-Dart port of [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift),
-running MLX models on Apple Silicon through Dart FFI bindings to
-[mlx-c](https://github.com/ml-explore/mlx-c). Milestone 1 targets Parakeet and
-Whisper speech-to-text (STT) and PocketTTS text-to-speech (TTS).
+A monorepo of Dart packages for running [MLX](https://github.com/ml-explore/mlx)
+models on Apple Silicon, through Dart FFI bindings to
+[mlx-c](https://github.com/ml-explore/mlx-c). It publishes two packages to
+pub.dev:
 
-The monorepo holds `packages/mlx` (FFI bindings to mlx-c) and
-`packages/mlx_audio` (audio models).
+| Package | Path | What it is |
+| --- | --- | --- |
+| [`mlx`](packages/mlx) | `packages/mlx` | Dart bindings for Apple's MLX array framework: tensors, ops, FFT, quantization, safetensors I/O, and an MLXNN-style neural-network layer (`Module`, layers, KV-cache). |
+| [`mlx_audio`](packages/mlx_audio) | `packages/mlx_audio` | On-device speech models built on `mlx`: Parakeet-TDT and Whisper STT, PocketTTS TTS, plus `transcribe`/`say` CLIs. |
+
+`mlx_audio` depends on `mlx`. The rest of this README covers the audio stack; see
+each package directory for its own README and CHANGELOG.
+
+This is a pure-Dart port of
+[mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift). Milestone 1 targets
+Parakeet and Whisper speech-to-text (STT) and PocketTTS text-to-speech (TTS).
 
 ## Setup
 
