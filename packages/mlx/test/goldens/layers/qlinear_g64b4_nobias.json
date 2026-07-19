@@ -1,0 +1,18 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "QuantizedLinear",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "bias": false,
+    "bits": 4,
+    "group_size": 64,
+    "in_dims": 128,
+    "out_dims": 64
+  },
+  "rtol": 0.0001
+}

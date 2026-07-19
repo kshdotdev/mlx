@@ -77,6 +77,31 @@ class GoldenCase {
   }
 }
 
+/// Asserts two uint32 arrays are bit-for-bit identical (same shape + values).
+///
+/// Used for `quantize`'s packed weight: affine packing is deterministic, so the
+/// Dart port must reproduce python's packed uint32 exactly.
+void expectUint32Equal(MlxArray actual, MlxArray expected) {
+  expect(actual.shape, equals(expected.shape),
+      reason: 'shape mismatch: actual ${actual.shape} vs '
+          'expected ${expected.shape}');
+  final a = actual.toUint32List();
+  final e = expected.toUint32List();
+  var firstBad = -1;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != e[i]) {
+      firstBad = i;
+      break;
+    }
+  }
+  if (firstBad >= 0) {
+    fail('packed uint32 mismatch at [$firstBad]: '
+        'actual=0x${a[firstBad].toRadixString(16)} '
+        'expected=0x${e[firstBad].toRadixString(16)} '
+        'over ${a.length} elements.');
+  }
+}
+
 Float32List _toF32(MlxArray x) {
   if (x.dtype == DType.float32) return x.toFloat32List();
   final c = x.astype(DType.float32);

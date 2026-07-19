@@ -1,0 +1,33 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "quantizeModel",
+  "outputs": [
+    "out_0"
+  ],
+  "params": {
+    "bits": 4,
+    "checkpoint_keys": [
+      "blocks.0.lin1.bias",
+      "blocks.0.lin1.biases",
+      "blocks.0.lin1.scales",
+      "blocks.0.lin1.weight",
+      "blocks.0.lin2.biases",
+      "blocks.0.lin2.scales",
+      "blocks.0.lin2.weight",
+      "blocks.1.lin1.bias",
+      "blocks.1.lin1.biases",
+      "blocks.1.lin1.scales",
+      "blocks.1.lin1.weight",
+      "blocks.1.lin2.biases",
+      "blocks.1.lin2.scales",
+      "blocks.1.lin2.weight",
+      "norm.bias",
+      "norm.weight"
+    ],
+    "group_size": 32
+  },
+  "rtol": 0.0001
+}

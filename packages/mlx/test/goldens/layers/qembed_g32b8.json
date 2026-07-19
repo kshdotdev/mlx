@@ -1,0 +1,19 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0",
+    "in_lin"
+  ],
+  "op": "QuantizedEmbedding",
+  "outputs": [
+    "out_0",
+    "out_lin"
+  ],
+  "params": {
+    "bits": 8,
+    "dims": 128,
+    "group_size": 32,
+    "num_embeddings": 48
+  },
+  "rtol": 0.0001
+}
