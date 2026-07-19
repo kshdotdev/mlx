@@ -8,17 +8,15 @@ import 'dart:typed_data';
 
 import 'package:mlx/mlx.dart';
 import 'package:mlx/src/ffi/library.dart' show resolveMlxPaths;
+import 'package:mlx/src/ffi/native_version.dart'
+    show expectedMlxVersionPrefix, mlxcTag;
 import 'package:test/test.dart';
 
-/// Expected major.minor of the vendored MLX core for the pinned mlx-c v0.6.0.
-///
-/// This is the committed reference for the mlx-c/MLX pin: the full pin lives in
-/// the build manifest at `packages/mlx/native/lib/.mlx_c_version`, but that file
-/// is gitignored, so this prefix is the checked-in tripwire. If `mlxVersion()`
-/// no longer starts with this, the built native lib has drifted from the pin.
-/// Update this constant only when deliberately bumping mlx-c (and its vendored
-/// MLX core) in `tools/build_mlx_c.sh`.
-const String expectedMlxVersionPrefix = '0.31';
+// The mlx-c/MLX pin is a single source of truth in
+// `lib/src/ffi/native_version.dart` ([mlxcTag] + [expectedMlxVersionPrefix]):
+// `bin/setup.dart` and `tools/build_mlx_c.sh` build that tag, and this L0 test
+// is the checked-in drift tripwire. The full built pin lives in the gitignored
+// `.mlx_c_version` manifest; this constant is what survives in git.
 
 void main() {
   group('loader', () {
@@ -49,10 +47,11 @@ void main() {
       // [expectedMlxVersionPrefix] and the gitignored .mlx_c_version manifest).
       final v = mlxVersion();
       expect(v, startsWith(expectedMlxVersionPrefix),
-          reason: 'MLX core $v drifted from the pinned '
-              '$expectedMlxVersionPrefix.x — rebuild native libs or update '
-              'expectedMlxVersionPrefix if the mlx-c pin was bumped '
-              'deliberately.');
+          reason: 'MLX core $v drifted from the pin ($mlxcTag → '
+              '$expectedMlxVersionPrefix.x) — re-provision native libs '
+              '(`dart run mlx:setup` / `make setup`) or, if the mlx-c pin in '
+              'native_version.dart was bumped deliberately, update '
+              'expectedMlxVersionPrefix to match.');
     });
   });
 

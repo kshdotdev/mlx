@@ -1,11 +1,16 @@
 import 'dart:ffi';
 import 'dart:io';
 
-/// File names of the artifacts produced by `tools/build_mlx_c.sh`.
+import 'native_version.dart';
+
+/// File names of the artifacts produced by `dart run mlx:setup` (and, for repo
+/// development, `tools/build_mlx_c.sh`).
 const String _libmlxcName = 'libmlxc.dylib';
 const String _shimName = 'libmlxc_dart_shim.dylib';
 const String _metallibName = 'mlx.metallib';
-const String _buildScript = 'tools/build_mlx_c.sh';
+
+/// The command a pub consumer runs to provision the native artifacts.
+const String _setupCommand = 'dart run mlx:setup';
 
 /// The resolved location of the mlx-c native artifacts.
 ///
@@ -35,56 +40,86 @@ class MlxPaths {
 
 MlxPaths? _cached;
 
-/// Resolves the native artifact directory, synchronously.
+/// Whether [dir] holds the `libmlxc.dylib` we load from.
+bool _hasLib(Directory dir) => File('${dir.path}/$_libmlxcName').existsSync();
+
+/// Pure search-order resolution: returns the first candidate directory that
+/// contains `libmlxc.dylib`, or `null` if none do.
 ///
-/// Search order:
+/// Factored out of [_resolve] so the ordering can be unit-tested against fake
+/// directories without a real native build. [attempted] (when supplied) is
+/// populated with every candidate path considered, in order, for diagnostics.
+///
+/// Order:
 ///   1. `MLX_C_LIB` — a FILE path to `libmlxc.dylib`; its parent is the dir.
-///   2. Package-relative: walk up from [Directory.current] looking for either
-///      `native/lib/` (running from `packages/mlx`) or
-///      `packages/mlx/native/lib/` (running from the repo root). This covers
-///      repo-local development and `dart test` from either directory.
-///   3. `/opt/homebrew/lib`.
-///
-/// This is intentionally synchronous. A fully robust package-URI resolution
-/// (`Isolate.resolvePackageUri`) is async and does not work under `dart test`;
-/// revisit when packaging (a `hook/build.dart`) lands post-milestone.
-MlxPaths resolveMlxPaths() => _cached ??= _resolve();
-
-MlxPaths _resolve() {
-  final attempted = <String>[];
-
-  bool hasLib(Directory d) => File('${d.path}/$_libmlxcName').existsSync();
-
+///   2. The user cache `mlxUserCacheDir(env)` — where `dart run mlx:setup`
+///      installs the artifacts (this is the pub-consumer path). Honors the
+///      `MLX_DART_CACHE` override.
+///   3. Package-relative walk-up from [current]: `native/lib/` (running from
+///      `packages/mlx`) or `packages/mlx/native/lib/` (running from the repo
+///      root). This is the repo-development path.
+///   4. `/opt/homebrew/lib`.
+Directory? resolveMlxDir({
+  required Map<String, String> env,
+  required Directory current,
+  bool Function(Directory) hasLib = _hasLib,
+  List<String>? attempted,
+}) {
   // (1) MLX_C_LIB env var — a file path to libmlxc.dylib.
-  final env = Platform.environment['MLX_C_LIB'];
-  if (env != null && env.isNotEmpty) {
-    final dir = File(env).parent;
-    attempted.add('${dir.path}  (from MLX_C_LIB=$env)');
-    if (hasLib(dir)) return _validate(dir);
+  final envLib = env['MLX_C_LIB'];
+  if (envLib != null && envLib.isNotEmpty) {
+    final dir = File(envLib).parent;
+    attempted?.add('${dir.path}  (from MLX_C_LIB=$envLib)');
+    if (hasLib(dir)) return dir;
   }
 
-  // (2) Walk up from the current directory.
-  var d = Directory.current.absolute;
+  // (2) User cache populated by `dart run mlx:setup`.
+  final cache = mlxUserCacheDir(env);
+  attempted?.add('${cache.path}  (mlx:setup cache)');
+  if (hasLib(cache)) return cache;
+
+  // (3) Walk up from the current directory (repo development).
+  var d = current.absolute;
   while (true) {
     for (final rel in const ['native/lib', 'packages/mlx/native/lib']) {
       final cand = Directory('${d.path}/$rel');
-      attempted.add(cand.path);
-      if (hasLib(cand)) return _validate(cand);
+      attempted?.add(cand.path);
+      if (hasLib(cand)) return cand;
     }
     final parent = d.parent;
     if (parent.path == d.path) break; // filesystem root
     d = parent;
   }
 
-  // (3) Homebrew.
+  // (4) Homebrew.
   final brew = Directory('/opt/homebrew/lib');
-  attempted.add(brew.path);
-  if (hasLib(brew)) return _validate(brew);
+  attempted?.add(brew.path);
+  if (hasLib(brew)) return brew;
+
+  return null;
+}
+
+/// Resolves the native artifact directory, synchronously.
+///
+/// This is intentionally synchronous. A fully robust package-URI resolution
+/// (`Isolate.resolvePackageUri`) is async and does not work under `dart test`;
+/// the setup command uses it at build time, and the resulting user cache (2) is
+/// what makes consumption from the pub cache work at load time.
+MlxPaths resolveMlxPaths() => _cached ??= _resolve();
+
+MlxPaths _resolve() {
+  final attempted = <String>[];
+  final dir = resolveMlxDir(
+    env: Platform.environment,
+    current: Directory.current,
+    attempted: attempted,
+  );
+  if (dir != null) return _validate(dir);
 
   throw StateError(
     'Could not locate $_libmlxcName in any known location. Tried:\n'
     '  ${attempted.join('\n  ')}\n'
-    'Build the native artifacts first: `bash $_buildScript`.',
+    'Provision the native artifacts with: `$_setupCommand`.',
   );
 }
 
@@ -95,8 +130,8 @@ MlxPaths _validate(Directory dir) {
       '$_metallibName is missing from ${dir.path}.\n'
       'MLX loads its Metal kernels from the directory next to $_libmlxcName, '
       'so $_metallibName must be colocated with the dylibs (a missing metallib '
-      'is an opaque failure at the first eval). Rebuild with '
-      '`bash $_buildScript`.',
+      'is an opaque failure at the first eval). Re-provision with '
+      '`$_setupCommand`.',
     );
   }
   return paths;
