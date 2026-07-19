@@ -476,12 +476,12 @@ void main() {
 
   // 4-BIT END-TO-END (OUR EXTENSION). mlx-community/whisper-tiny-mlx-4bit ships a
   // quantized `model.safetensors` (mlx-whisper `blocks.` layout + quantization
-  // {bits:4, group_size:64}) AND a redundant weights.npz (the *.safetensors glob
-  // must ignore it) with NO tokenizer.json (vocab 51865 -> openai/whisper-medium
-  // fallback). fromDirectory must build QuantizedLinears via the context, bind
-  // the packed keys strict, and transcribe. Transcript parity vs the committed
-  // python mlx-whisper oracle (same repo, temperature=0): normalized-exact
-  // (both greedy on identical quantized weights). Skipped by default (~50 MB +
+  // {bits:4, group_size:64}) with NO tokenizer.json (vocab 51865 ->
+  // openai/whisper-medium fallback). fromDirectory must build QuantizedLinears
+  // via the context, bind the packed keys strict, and transcribe — while the
+  // loader's `*.safetensors` glob skips a bogus weights.npz we drop alongside
+  // (the real repo ships a redundant one). Transcript parity vs the committed
+  // python mlx-whisper oracle: normalized-exact. Skipped by default (~50 MB +
   // tokenizer); run with `dart test -t weights --run-skipped`.
   group('WhisperModel real mlx-community/whisper-tiny-mlx-4bit (4-bit e2e)', () {
     test('fromDirectory (quantized) + generate() matches the mlx-whisper oracle',
@@ -489,8 +489,8 @@ void main() {
       const repo = 'mlx-community/whisper-tiny-mlx-4bit';
       final cacheDir = Directory('.cache/models/whisper-tiny-4bit');
       cacheDir.createSync(recursive: true);
-      // Only config + safetensors — NOT weights.npz (redundant; the loader's
-      // *.safetensors glob ignores it, which this download makes explicit).
+      // Only config + safetensors (the repo also ships a redundant weights.npz,
+      // which we do NOT fetch).
       for (final name in const <String>['config.json', 'model.safetensors']) {
         final f = File('${cacheDir.path}/$name');
         if (f.existsSync()) continue;
@@ -502,6 +502,12 @@ void main() {
         ]);
         expect(res.exitCode, 0, reason: 'download $name failed: ${res.stderr}');
       }
+      // Drop a bogus weights.npz next to the safetensors: the loader's
+      // `*.safetensors` glob must skip it (loadSafetensors would choke on this
+      // content), so a successful load DEMONSTRATES the exclusion rather than
+      // merely asserting it.
+      File('${cacheDir.path}/weights.npz')
+          .writeAsBytesSync(const <int>[0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]);
 
       final modelBytes =
           File('${cacheDir.path}/model.safetensors').lengthSync();

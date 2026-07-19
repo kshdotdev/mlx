@@ -145,11 +145,14 @@ one: `whisper_config.dart` parses the compact mlx-whisper `quantization:
 {bits, group_size}` block (no `mode` → affine default; the `quantization_config`
 alias is accepted per the Swift's Cohere pattern), and `whisper_model.dart`
 loads `mlx-community/whisper-tiny-mlx-4bit` (4-bit, group_size 64) through the
-`QuantizationContext`. The tied vocab projection routes through
-`QuantizedEmbedding.asLinear` **when `embed_tokens` is quantized**; that real
-repo keeps the tied table f16 (only the attention/MLP Linears are packed), so
-the real e2e exercises the float tied-head branch — the `asLinear` branch is
-covered by a synthetic-context unit test + the Q1 `QuantizedEmbedding` golden.
+`QuantizationContext`. The tied vocab projection routes **automatically** —
+`QuantizedEmbedding.asLinear` when `embed_tokens` is quantized, the plain float
+matmul otherwise — decided per checkpoint from whether the tied table carries a
+`.scales` companion in the loaded weights. Both branches are covered by tests,
+whichever a given checkpoint selects: the float-matmul path by a
+synthetic-context unit test (`WhisperModel quantized construction`) and the real
+4-bit e2e, and the quantized `asLinear` path by a synthetic-context unit test +
+the Q1 `QuantizedEmbedding` golden.
 
 Whisper 4-bit e2e oracle = python **mlx-whisper** on the SAME quantized repo,
 but via the **low-level single-30 s-window greedy decode**
