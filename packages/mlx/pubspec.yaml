@@ -1,9 +1,20 @@
 name: mlx
-description: Dart FFI bindings to mlx-c for running MLX on Apple Silicon.
+description: >-
+  Dart bindings for Apple's MLX array framework on Apple Silicon: tensors,
+  neural-network layers, FFT, quantization, and safetensors — via FFI to mlx-c.
 version: 0.1.0
 homepage: https://github.com/kshdotdev/mlx
 repository: https://github.com/kshdotdev/mlx
-publish_to: none
+
+topics:
+  - mlx
+  - machine-learning
+  - ffi
+  - apple-silicon
+  - tensors
+
+platforms:
+  macos:
 
 resolution: workspace
 

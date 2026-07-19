@@ -1,9 +1,20 @@
 name: mlx_audio
-description: Audio models (Parakeet STT and beyond) built on the mlx package.
+description: >-
+  On-device speech for Apple Silicon: Parakeet-TDT and Whisper speech-to-text
+  and PocketTTS text-to-speech, built on the mlx array framework via mlx-c.
 version: 0.1.0
 homepage: https://github.com/kshdotdev/mlx
 repository: https://github.com/kshdotdev/mlx
-publish_to: none
+
+topics:
+  - speech-to-text
+  - text-to-speech
+  - whisper
+  - mlx
+  - on-device-ai
+
+platforms:
+  macos:
 
 resolution: workspace
 
@@ -11,8 +22,10 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  mlx:
-    path: ../mlx
+  # Hosted constraint for pub.dev. Inside this workspace (resolution: workspace)
+  # pub resolves `mlx` to the sibling packages/mlx member because its version
+  # satisfies the constraint — no path dependency or dependency_overrides needed.
+  mlx: ^0.1.0
   wav: ^1.4.0
   http: ^1.2.0
   path: ^1.9.0
