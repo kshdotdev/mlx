@@ -18,7 +18,8 @@ export 'src/core/array.dart' show MlxArray;
 export 'src/core/dtype.dart' show DType;
 export 'src/core/eval.dart' show eval;
 export 'src/core/exceptions.dart' show MlxException;
-export 'src/core/memory.dart' show clearCache;
+export 'src/core/memory.dart'
+    show clearCache, peakMemoryBytes, resetPeakMemory;
 export 'src/core/stream.dart' show MlxStream, defaultStream, defaultCpuStream;
 
 // Fast fused kernels (fast.h).

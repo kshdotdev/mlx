@@ -1,12 +1,14 @@
 import 'dart:ffi';
 
+import 'package:ffi/ffi.dart';
+
 import '../ffi/library.dart';
 
 /// MLX memory-pool controls from `mlx/c/memory.h`.
 ///
 /// These live in `libmlxc.dylib` but are not part of the generated bindings
 /// (`mlx_bindings.dart` covers the array/op surface), so they are looked up
-/// by hand here. The symbol is resolved lazily and cached on first use.
+/// by hand here. The symbols are resolved lazily and cached on first use.
 
 typedef _ClearCacheNative = Int Function();
 typedef _ClearCacheDart = int Function();
@@ -25,4 +27,36 @@ _ClearCacheDart _resolveClearCache() {
   final libs = openMlxLibraries();
   return libs.mlxc
       .lookupFunction<_ClearCacheNative, _ClearCacheDart>('mlx_clear_cache');
+}
+
+typedef _GetPeakMemoryNative = Int Function(Pointer<Size>);
+typedef _GetPeakMemoryDart = int Function(Pointer<Size>);
+
+_GetPeakMemoryDart? _peakMemoryFn;
+
+/// The peak MLX device-memory footprint, in bytes, since the process started
+/// (or the last [resetPeakMemory]). Wraps mlx-c's `mlx_get_peak_memory`
+/// (`size_t*` out-param). Used to populate `SttOutput.peakMemoryUsage`
+/// (mirroring the Swift `Memory.peakMemory`).
+int peakMemoryBytes() {
+  final fn = _peakMemoryFn ??= openMlxLibraries().mlxc.lookupFunction<
+      _GetPeakMemoryNative, _GetPeakMemoryDart>('mlx_get_peak_memory');
+  return using((Arena arena) {
+    final out = arena<Size>();
+    fn(out);
+    return out.value;
+  });
+}
+
+typedef _ResetPeakMemoryNative = Int Function();
+typedef _ResetPeakMemoryDart = int Function();
+
+_ResetPeakMemoryDart? _resetPeakMemoryFn;
+
+/// Resets MLX's peak-memory high-water mark to the current usage, wrapping
+/// mlx-c's `mlx_reset_peak_memory`. Call before a generation run so the
+/// reported peak reflects that run rather than earlier allocations.
+void resetPeakMemory() {
+  (_resetPeakMemoryFn ??= openMlxLibraries().mlxc.lookupFunction<
+      _ResetPeakMemoryNative, _ResetPeakMemoryDart>('mlx_reset_peak_memory'))();
 }
