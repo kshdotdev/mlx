@@ -1,0 +1,20 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_tokens",
+    "in_xa"
+  ],
+  "op": "WhisperDecoder.greedy",
+  "outputs": [
+    "out_step_logits",
+    "out_token_ids"
+  ],
+  "prompt": [
+    1,
+    5,
+    10,
+    7
+  ],
+  "rtol": 0.0,
+  "steps": 5
+}

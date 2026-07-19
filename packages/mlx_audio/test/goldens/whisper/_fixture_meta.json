@@ -1,0 +1,12 @@
+{
+  "encoder_frames_note": "120 input frames -> conv2 stride-2 -> 60 == n_audio_ctx",
+  "fixture_key_convention": "mlx-whisper / OpenAI checkpoint names (encoder.blocks.N.attn.query, mlp1/mlp2, decoder.token_embedding, decoder.positional_embedding, encoder.ln_post, decoder.ln, alignment_heads); encoder positional embedding OMITTED to force sinusoid synthesis",
+  "generator": "tools/oracle/gen_whisper_fixture.py",
+  "greedy_note": "argmax, no suppression; isolates KV-cache mechanics",
+  "oracle_modules": "mlx_whisper.whisper.{Whisper,AudioEncoder,TextDecoder}",
+  "versions": {
+    "mlx": "0.31.1",
+    "mlx-whisper": "0.4.3",
+    "numpy": "2.4.6"
+  }
+}

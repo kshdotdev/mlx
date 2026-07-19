@@ -1,0 +1,18 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_tokens",
+    "in_xa"
+  ],
+  "op": "WhisperDecoder.prefill",
+  "outputs": [
+    "out_0"
+  ],
+  "prompt": [
+    1,
+    5,
+    10,
+    7
+  ],
+  "rtol": 0.0
+}
