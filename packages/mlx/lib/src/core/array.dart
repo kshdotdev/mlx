@@ -235,6 +235,25 @@ final class MlxArray implements Finalizable {
     }
   }
 
+  /// Copies the array out as a [Uint32List]. Requires a uint32 array.
+  ///
+  /// Used for the packed quantized weight (`mlx.quantize` emits uint32), where
+  /// exact bit-for-bit readback matters — the top nibble of a 4-bit-packed word
+  /// can set the sign bit, so int32 readback would be lossy.
+  Uint32List toUint32List() {
+    _requireDtype(DType.uint32, 'toUint32List');
+    final n = size;
+    if (n == 0) return Uint32List(0);
+    final c = _contiguous();
+    try {
+      eval(<MlxArray>[c]);
+      final p = b.mlx_array_data_uint32(c.native);
+      return Uint32List.fromList(p.asTypedList(n));
+    } finally {
+      c.dispose();
+    }
+  }
+
   /// Reads a scalar float32 value. Requires a float32 array of size 1.
   double item() {
     _requireDtype(DType.float32, 'item');

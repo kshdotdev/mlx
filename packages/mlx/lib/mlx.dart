@@ -96,6 +96,10 @@ export 'src/ops/ops.dart'
         which,
         MlxArrayOperators;
 
+// Group-wise affine quantization ops (quantization.dart).
+export 'src/ops/quantization.dart'
+    show quantize, dequantize, quantizedMatmul, QuantizeResult;
+
 // Reductions and orderings (reduction.dart).
 export 'src/ops/reduction.dart'
     show
