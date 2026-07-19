@@ -121,6 +121,14 @@ Future<void> _run({
   );
   loadWatch.stop();
 
+  // Multilingual Whisper has no language auto-detect here (matching the Swift);
+  // without --language the prompt omits the language token and the decode goes
+  // degenerate. Warn once so the empty/garbage transcript isn't a surprise.
+  if (stt is WhisperModel && (language == null || language.isEmpty)) {
+    stderr.writeln('Warning: multilingual Whisper without --language produces '
+        'degenerate output; pass --language en (or the audio\'s language).');
+  }
+
   final audio = await loadAudioMono16k(audioPath);
   final audioSeconds = audio.length / stt.sampleRate;
 

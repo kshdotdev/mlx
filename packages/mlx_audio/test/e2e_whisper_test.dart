@@ -143,8 +143,13 @@ void main() {
 
       final audio = await loadAudioMono16k(wavPath);
       final watch = Stopwatch()..start();
-      final output =
-          model.generate(audio, params: SttGenerateParameters(language: lang));
+      // Use the model's defaults (maxTokens = maxTargetPositions - 16 = 432 for
+      // whisper-tiny) with only the language overridden, matching the cap the
+      // Swift oracle/CLI decoded under — not the raw 8192-token STT default.
+      final output = model.generate(
+        audio,
+        params: model.defaultGenerationParameters.copyWith(language: lang),
+      );
       watch.stop();
 
       final dartText = output.text;
@@ -210,8 +215,10 @@ void main() {
 
     final audio = await loadAudioMono16k(wavPath);
     final watch = Stopwatch()..start();
-    final output =
-        model.generate(audio, params: const SttGenerateParameters(language: 'en'));
+    final output = model.generate(
+      audio,
+      params: model.defaultGenerationParameters.copyWith(language: 'en'),
+    );
     watch.stop();
 
     final dartText = output.text;

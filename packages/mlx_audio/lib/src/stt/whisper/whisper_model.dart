@@ -335,7 +335,13 @@ class WhisperModel extends Module implements SttModel {
         .toList()
       ..sort((File a, File b) => a.path.compareTo(b.path));
     if (shards.isEmpty) {
-      throw StateError('No .safetensors files found in ${dir.path}.');
+      throw UnsupportedError(
+        'No .safetensors weights found in ${dir.path}. mlx-community Whisper '
+        'repos that ship only weights.npz are unsupported: this port loads '
+        'safetensors only, matching the Swift mlx-audio library. Use a '
+        'safetensors checkpoint instead — openai/whisper-* (fp32 safetensors) '
+        'or mlx-community/whisper-*-fp16 (safetensors).',
+      );
     }
     final weights = <String, MlxArray>{};
     for (final shard in shards) {
