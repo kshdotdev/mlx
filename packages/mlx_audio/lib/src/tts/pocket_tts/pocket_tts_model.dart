@@ -29,6 +29,7 @@ import 'dart:typed_data';
 import 'package:mlx/mlx.dart';
 
 import '../../codecs/mimi/mimi.dart';
+import '../../core/generation.dart';
 import 'pocket_tts_config.dart';
 import 'pocket_tts_flow_lm.dart';
 import 'pocket_tts_mlp.dart';
@@ -67,7 +68,10 @@ class PocketTTSModel extends Module {
     _mimi = child('mimi', mimi);
     param(
       'speaker_proj_weight',
-      zeros(<int>[config.flowLM.transformer.dModel, config.mimi.quantizer.outputDimension]),
+      zeros(<int>[
+        config.flowLM.transformer.dModel,
+        config.mimi.quantizer.outputDimension,
+      ]),
     );
   }
 
@@ -186,10 +190,16 @@ class PocketTTSModel extends Module {
     PocketTtsTokenizer? tokenizer;
     final tokFile = File('${dir.path}/tokenizer.json');
     if (tokFile.existsSync()) {
-      tokenizer = PocketTtsTokenizer.fromJsonString(await tokFile.readAsString());
+      tokenizer = PocketTtsTokenizer.fromJsonString(
+        await tokFile.readAsString(),
+      );
     }
 
-    final model = PocketTTSModel.fromConfig(config, modelFolder: dir, tokenizer: tokenizer);
+    final model = PocketTTSModel.fromConfig(
+      config,
+      modelFolder: dir,
+      tokenizer: tokenizer,
+    );
 
     final weightsFile = File('${dir.path}/model.safetensors');
     if (!weightsFile.existsSync()) {
@@ -352,7 +362,10 @@ class PocketTTSModel extends Module {
     double? temperature,
     int? maxFrames,
     List<MlxArray>? collectLatents,
+    GenerationCancellationToken? cancellationToken,
+    void Function(MlxArray chunk, int frameIndex)? onAudioChunk,
   }) {
+    cancellationToken?.throwIfCancelled();
     final voiceName = (voice ?? kDefaultVoice).toLowerCase();
     final prompt = loadPredefinedVoice(voiceName);
     if (prompt == null) {
@@ -364,8 +377,14 @@ class PocketTTSModel extends Module {
     final prevTemp = temp;
     if (temperature != null) temp = temperature;
     try {
-      return generateAudio(state, text,
-          maxFrames: maxFrames, collectLatents: collectLatents);
+      return generateAudio(
+        state,
+        text,
+        maxFrames: maxFrames,
+        collectLatents: collectLatents,
+        cancellationToken: cancellationToken,
+        onAudioChunk: onAudioChunk,
+      );
     } finally {
       temp = prevTemp;
       state.dispose();
@@ -379,11 +398,18 @@ class PocketTTSModel extends Module {
     int? framesAfterEos,
     int? maxFrames,
     List<MlxArray>? collectLatents,
+    GenerationCancellationToken? cancellationToken,
+    void Function(MlxArray chunk, int frameIndex)? onAudioChunk,
   }) {
-    final chunks = generateAudioStream(state, text,
-        framesAfterEos: framesAfterEos,
-        maxFrames: maxFrames,
-        collectLatents: collectLatents);
+    final chunks = generateAudioStream(
+      state,
+      text,
+      framesAfterEos: framesAfterEos,
+      maxFrames: maxFrames,
+      collectLatents: collectLatents,
+      cancellationToken: cancellationToken,
+      onAudioChunk: onAudioChunk,
+    );
     if (chunks.isEmpty) return zeros(<int>[0]);
     if (chunks.length == 1) return chunks[0];
     final out = concatenated(chunks, axis: 0);
@@ -401,6 +427,8 @@ class PocketTTSModel extends Module {
     int? framesAfterEos,
     int? maxFrames,
     List<MlxArray>? collectLatents,
+    GenerationCancellationToken? cancellationToken,
+    void Function(MlxArray chunk, int frameIndex)? onAudioChunk,
   }) {
     final tok = tokenizer;
     if (tok == null) {
@@ -409,15 +437,37 @@ class PocketTTSModel extends Module {
     final promptNumFrames = getFlowCacheNumFrames(state);
     final chunks = splitIntoBestSentences(tok, text);
     final outputs = <MlxArray>[];
-    var framesLocal = framesAfterEos; // python: set once, persists across chunks
-    for (final chunk in chunks) {
-      sliceFlowCache(state, promptNumFrames);
-      final (_, guess) = prepareTextPrompt(chunk);
-      framesLocal ??= guess + 2;
-      outputs.addAll(_generateAudioStreamShortText(
-          state, chunk, framesLocal, maxFrames, collectLatents));
+    var emittedFrames = 0;
+    var framesLocal =
+        framesAfterEos; // python: set once, persists across chunks
+    try {
+      for (final chunk in chunks) {
+        cancellationToken?.throwIfCancelled();
+        sliceFlowCache(state, promptNumFrames);
+        final (_, guess) = prepareTextPrompt(chunk);
+        framesLocal ??= guess + 2;
+        outputs.addAll(
+          _generateAudioStreamShortText(
+            state,
+            chunk,
+            framesLocal,
+            maxFrames,
+            collectLatents,
+            cancellationToken: cancellationToken,
+            onAudioChunk: (audio, _) {
+              onAudioChunk?.call(audio, emittedFrames);
+              emittedFrames++;
+            },
+          ),
+        );
+      }
+      return outputs;
+    } catch (_) {
+      for (final output in outputs) {
+        output.dispose();
+      }
+      rethrow;
     }
-    return outputs;
   }
 
   List<MlxArray> _generateAudioStreamShortText(
@@ -425,8 +475,10 @@ class PocketTTSModel extends Module {
     String text,
     int framesAfterEos,
     int? maxFrames,
-    List<MlxArray>? collectLatents,
-  ) {
+    List<MlxArray>? collectLatents, {
+    GenerationCancellationToken? cancellationToken,
+    void Function(MlxArray chunk, int frameIndex)? onAudioChunk,
+  }) {
     final tok = tokenizer!;
     _mimi.resetState();
     // (python `_expand_flow_cache(1000)` is numerically inert; omitted.)
@@ -434,12 +486,15 @@ class PocketTTSModel extends Module {
     final words = wordCount(text);
     final genLenSec = words * 1.0 + 2.0;
     final computedMax = (genLenSec * _mimi.frameRate).toInt();
-    final maxGenLen =
-        maxFrames == null ? computedMax : (maxFrames < computedMax ? maxFrames : computedMax);
+    final maxGenLen = maxFrames == null
+        ? computedMax
+        : (maxFrames < computedMax ? maxFrames : computedMax);
 
     final ids = tok.encode(text);
-    final tokensArr =
-        MlxArray.fromInt32(Int32List.fromList(ids), <int>[1, ids.length]);
+    final tokensArr = MlxArray.fromInt32(Int32List.fromList(ids), <int>[
+      1,
+      ids.length,
+    ]);
     final (primeOut, primeEos) = runFlowLM(state, textTokens: tokensArr);
     tokensArr.dispose();
     primeOut.dispose();
@@ -449,26 +504,41 @@ class PocketTTSModel extends Module {
     int? eosStep;
     final outputs = <MlxArray>[];
 
-    for (var step = 0; step < maxGenLen; step++) {
-      final (nextLatent, isEos) = runFlowLM(state, backboneInputLatents: backboneInput);
-      final eosI = isEos.astype(DType.int32);
-      isEos.dispose();
-      final eos = eosI.itemInt() != 0;
-      eosI.dispose();
-      if (eos && eosStep == null) eosStep = step;
-      if (eosStep != null && step >= eosStep + framesAfterEos) {
-        nextLatent.dispose();
-        break;
+    try {
+      for (var step = 0; step < maxGenLen; step++) {
+        cancellationToken?.throwIfCancelled();
+        final (nextLatent, isEos) = runFlowLM(
+          state,
+          backboneInputLatents: backboneInput,
+        );
+        final eosI = isEos.astype(DType.int32);
+        isEos.dispose();
+        final eos = eosI.itemInt() != 0;
+        eosI.dispose();
+        if (eos && eosStep == null) eosStep = step;
+        if (eosStep != null && step >= eosStep + framesAfterEos) {
+          nextLatent.dispose();
+          break;
+        }
+        if (collectLatents != null) {
+          collectLatents.add(nextLatent.squeezed());
+        }
+        backboneInput.dispose();
+        backboneInput = nextLatent; // feed RAW latent back
+        final audio = decodeLatentToAudio(backboneInput);
+        final chunk1d = audio.squeezed();
+        audio.dispose();
+        outputs.add(chunk1d);
+        onAudioChunk?.call(chunk1d, step);
       }
-      if (collectLatents != null) collectLatents.add(nextLatent.squeezed());
-      final audio = decodeLatentToAudio(nextLatent);
-      final chunk1d = audio.squeezed();
-      audio.dispose();
-      outputs.add(chunk1d);
+      return outputs;
+    } catch (_) {
+      for (final output in outputs) {
+        output.dispose();
+      }
+      rethrow;
+    } finally {
       backboneInput.dispose();
-      backboneInput = nextLatent; // feed RAW latent back
     }
-    backboneInput.dispose();
-    return outputs;
   }
 }

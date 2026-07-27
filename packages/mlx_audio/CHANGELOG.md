@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-07-26
+
+- Added interface-level STT generation parameters, typed inference progress,
+  and cooperative cancellation.
+- Added deterministic, idempotent model cleanup through `close()`.
+- Added true incremental PocketTTS PCM callbacks while preserving the complete
+  `TtsOutput` return value.
+
 ## 0.1.0 - 2026-07-19
 
 Initial release: on-device speech models for Apple Silicon, built on the `mlx`

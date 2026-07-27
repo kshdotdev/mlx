@@ -49,6 +49,30 @@ void main() {
   });
 
   group('TTS.loadModel dispatch', () {
+    late Directory generationFixture;
+
+    setUpAll(() {
+      generationFixture = Directory.systemTemp.createTempSync(
+        'mlx_audio_tts_fixture',
+      );
+      final source = _fixtureDir();
+      File(
+        '${source.path}/config.json',
+      ).copySync('${generationFixture.path}/config.json');
+      File(
+        '${source.path}/model.safetensors',
+      ).copySync('${generationFixture.path}/model.safetensors');
+      Directory('${generationFixture.path}/embeddings').createSync();
+      File('${source.path}/embeddings/fixturevoice.safetensors').copySync(
+        '${generationFixture.path}/embeddings/fixturevoice.safetensors',
+      );
+      File(
+        fixturePath('pocket_tokenizer/tokenizer.json'),
+      ).copySync('${generationFixture.path}/tokenizer.json');
+    });
+
+    tearDownAll(() => generationFixture.deleteSync(recursive: true));
+
     test('loads the PocketTTS fixture as a PocketTtsSpeech', () async {
       final dir = _fixtureDir();
       final model = await TTS.loadModel(dir.path);
@@ -57,17 +81,87 @@ void main() {
       expect(model.sampleRate, 1920);
     });
 
-    test('throws UnsupportedError naming the families on a non-TTS config',
-        () async {
-      final tmp = Directory.systemTemp.createTempSync('tts_api_test');
-      addTearDown(() => tmp.deleteSync(recursive: true));
-      File('${tmp.path}/config.json')
-          .writeAsStringSync('{"model_type": "definitely_not_a_tts"}');
+    test(
+      'throws UnsupportedError naming the families on a non-TTS config',
+      () async {
+        final tmp = Directory.systemTemp.createTempSync('tts_api_test');
+        addTearDown(() => tmp.deleteSync(recursive: true));
+        File(
+          '${tmp.path}/config.json',
+        ).writeAsStringSync('{"model_type": "definitely_not_a_tts"}');
 
-      await expectLater(
-        TTS.loadModel(tmp.path),
-        throwsA(isA<UnsupportedError>().having(
-          (e) => e.message, 'message', contains('PocketTTS'))),
+        await expectLater(
+          TTS.loadModel(tmp.path),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              contains('PocketTTS'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('emits real PCM chunks before generate returns', () async {
+      final model = await TTS.loadModel(generationFixture.path);
+      addTearDown(model.close);
+      var returned = false;
+      final chunks = <TtsAudioChunk>[];
+
+      final output = model.generate(
+        'hello',
+        voice: 'fixturevoice',
+        params: const TtsGenerateParameters(maxTokens: 2, seed: 7),
+        onAudioChunk: (chunk) {
+          expect(returned, isFalse);
+          chunks.add(chunk);
+        },
+      );
+      returned = true;
+
+      expect(chunks, isNotEmpty);
+      expect(chunks.first.frameIndex, 0);
+      expect(chunks.first.sampleOffset, 0);
+      expect(
+        chunks.expand((chunk) => chunk.samples).toList(),
+        orderedEquals(output.samples),
+      );
+    });
+
+    test('observes cancellation between generated audio chunks', () async {
+      final model = await TTS.loadModel(generationFixture.path);
+      addTearDown(model.close);
+      final cancellation = GenerationCancellationController();
+      var chunks = 0;
+
+      expect(
+        () => model.generate(
+          'hello',
+          voice: 'fixturevoice',
+          params: const TtsGenerateParameters(maxTokens: 4, seed: 7),
+          cancellationToken: cancellation.token,
+          onAudioChunk: (_) {
+            chunks++;
+            cancellation.cancel(
+              const GenerationCancellation(reason: 'interrupted'),
+            );
+          },
+        ),
+        throwsA(isA<GenerationCancelledException>()),
+      );
+      expect(chunks, 1);
+    });
+
+    test('close is deterministic and idempotent', () async {
+      final model = await TTS.loadModel(_fixtureDir().path);
+      model.close();
+      model.close();
+
+      expect(model.isClosed, isTrue);
+      expect(
+        () => model.generate('hello', voice: 'fixturevoice'),
+        throwsStateError,
       );
     });
   });

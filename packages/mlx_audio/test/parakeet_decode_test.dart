@@ -18,8 +18,10 @@ Directory _fixtureDir(String name) {
   ]) {
     if (Directory(rel).existsSync()) return Directory(rel);
   }
-  throw StateError('Could not find test/fixtures/$name from '
-      '${Directory.current.path}.');
+  throw StateError(
+    'Could not find test/fixtures/$name from '
+    '${Directory.current.path}.',
+  );
 }
 
 Map<String, Object?> _loadDecodeGolden() {
@@ -32,14 +34,19 @@ Map<String, Object?> _loadDecodeGolden() {
       return (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>();
     }
   }
-  throw StateError('Could not find parakeet_decode_fixture.json. Regenerate '
-      'with tools/oracle/gen_decode_golden.py.');
+  throw StateError(
+    'Could not find parakeet_decode_fixture.json. Regenerate '
+    'with tools/oracle/gen_decode_golden.py.',
+  );
 }
 
 void main() {
   group('ParakeetTdtModel.generate (fixture decode golden)', () {
     test('reproduces the parakeet-mlx greedy TDT decode', () async {
-      final model = await ParakeetTdtModel.fromDirectory(_fixtureDir('tdt_fixture'));
+      final model = await ParakeetTdtModel.fromDirectory(
+        _fixtureDir('tdt_fixture'),
+      );
+      addTearDown(model.close);
 
       // The decode golden runs on the exact same audio as the encode golden.
       final g = GoldenCase.load('fixture_encode', subdir: 'parakeet');
@@ -51,7 +58,8 @@ void main() {
       final output = model.generate(audio);
 
       // frame duration in seconds, config-derived (== golden time_ratio).
-      final frameDur = model.encoderConfig.subsamplingFactor *
+      final frameDur =
+          model.encoderConfig.subsamplingFactor *
           model.preprocessConfig.hopLength /
           model.preprocessConfig.sampleRate;
 
@@ -64,8 +72,11 @@ void main() {
       final goldStart = (golden['start_frames']! as List).cast<int>();
       final goldDur = (golden['duration_frames']! as List).cast<int>();
 
-      expect(tokens.length, goldIds.length,
-          reason: 'emitted token count mismatch');
+      expect(
+        tokens.length,
+        goldIds.length,
+        reason: 'emitted token count mismatch',
+      );
 
       for (var i = 0; i < goldIds.length; i++) {
         final tk = tokens[i];
@@ -83,16 +94,70 @@ void main() {
       final goldSegs = (golden['segments']! as List)
           .map((Object? e) => (e! as Map).cast<String, Object?>())
           .toList();
-      expect(output.segments!.length, goldSegs.length,
-          reason: 'segment count mismatch');
+      expect(
+        output.segments!.length,
+        goldSegs.length,
+        reason: 'segment count mismatch',
+      );
       for (var i = 0; i < goldSegs.length; i++) {
         final seg = output.segments![i];
         expect(seg.text, goldSegs[i]['text'], reason: 'segment text at $i');
-        expect((seg.start / frameDur).round(), goldSegs[i]['start_frame'],
-            reason: 'segment start frame at $i');
-        expect((seg.end / frameDur).round(), goldSegs[i]['end_frame'],
-            reason: 'segment end frame at $i');
+        expect(
+          (seg.start / frameDur).round(),
+          goldSegs[i]['start_frame'],
+          reason: 'segment start frame at $i',
+        );
+        expect(
+          (seg.end / frameDur).round(),
+          goldSegs[i]['end_frame'],
+          reason: 'segment end frame at $i',
+        );
       }
     });
+
+    test(
+      'cancellation cleans up decode state and close is idempotent',
+      () async {
+        final model = await ParakeetTdtModel.fromDirectory(
+          _fixtureDir('tdt_fixture'),
+        );
+        final g = GoldenCase.load('fixture_encode', subdir: 'parakeet');
+        final audio = g.named('in_audio').toFloat32List();
+        g.dispose();
+        final cancellation = GenerationCancellationController();
+        var observedDecode = false;
+
+        expect(
+          () => model.generate(
+            audio,
+            cancellationToken: cancellation.token,
+            onProgress: (progress) {
+              if (progress.stage == GenerationStage.decoding) {
+                observedDecode = true;
+                cancellation.cancel(
+                  const GenerationCancellation(reason: 'superseded'),
+                );
+              }
+            },
+          ),
+          throwsA(isA<GenerationCancelledException>()),
+        );
+        expect(observedDecode, isTrue);
+
+        // Cancellation releases per-run caches without invalidating the model.
+        expect(
+          model.generate(
+            audio,
+            params: const SttGenerateParameters(maxTokens: 1),
+          ),
+          isA<SttOutput>(),
+        );
+
+        model.close();
+        model.close();
+        expect(model.isClosed, isTrue);
+        expect(() => model.generate(audio), throwsStateError);
+      },
+    );
   });
 }

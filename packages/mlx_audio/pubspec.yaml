@@ -2,7 +2,7 @@ name: mlx_audio
 description: >-
   On-device speech for Apple Silicon: Parakeet-TDT and Whisper speech-to-text
   and PocketTTS text-to-speech, built on the mlx array framework via mlx-c.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/kshdotdev/mlx
 repository: https://github.com/kshdotdev/mlx
 

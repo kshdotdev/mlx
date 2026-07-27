@@ -12,6 +12,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../core/generation.dart';
+
 /// A loaded text-to-speech model that synthesizes a mono waveform from text.
 abstract interface class TtsModel {
   /// The sample rate (Hz) of the waveform [generate] returns (PocketTTS: 24000).
@@ -27,7 +29,16 @@ abstract interface class TtsModel {
     String text, {
     String voice,
     TtsGenerateParameters? params,
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+    void Function(TtsAudioChunk chunk)? onAudioChunk,
   });
+
+  /// Whether [close] has released this model.
+  bool get isClosed;
+
+  /// Deterministically releases model weights. Repeated calls have no effect.
+  void close();
 }
 
 /// Sampling / decoding parameters for TTS generation.
@@ -67,12 +78,11 @@ class TtsGenerateParameters {
     double? temperature,
     int? maxTokens,
     int? seed,
-  }) =>
-      TtsGenerateParameters(
-        temperature: temperature ?? this.temperature,
-        maxTokens: maxTokens ?? this.maxTokens,
-        seed: seed ?? this.seed,
-      );
+  }) => TtsGenerateParameters(
+    temperature: temperature ?? this.temperature,
+    maxTokens: maxTokens ?? this.maxTokens,
+    seed: seed ?? this.seed,
+  );
 }
 
 /// Output of a text-to-speech synthesis: the waveform plus timing stats.
@@ -111,7 +121,43 @@ class TtsOutput {
 
   /// Real-time factor: audio seconds produced per wall-clock second. `> 1` is
   /// faster than real time. Infinity if [generationTime] is 0.
-  double get realTimeFactor => generationTime > 0
-      ? audioDuration / generationTime
-      : double.infinity;
+  double get realTimeFactor =>
+      generationTime > 0 ? audioDuration / generationTime : double.infinity;
+}
+
+/// One host-owned PCM chunk produced while TTS generation is still running.
+class TtsAudioChunk {
+  factory TtsAudioChunk({
+    required Float32List samples,
+    required int sampleRate,
+    required int frameIndex,
+    required int sampleOffset,
+  }) => TtsAudioChunk.owned(
+    samples: Float32List.fromList(samples),
+    sampleRate: sampleRate,
+    frameIndex: frameIndex,
+    sampleOffset: sampleOffset,
+  );
+
+  /// Takes exclusive ownership of [samples] without copying it.
+  ///
+  /// Callers must not mutate [samples] after passing it to this constructor.
+  TtsAudioChunk.owned({
+    required this.samples,
+    required this.sampleRate,
+    required this.frameIndex,
+    required this.sampleOffset,
+  });
+
+  /// Independent mono float32 PCM owned by this event. Treat as read-only.
+  final Float32List samples;
+
+  /// PCM sample rate.
+  final int sampleRate;
+
+  /// Zero-based generated codec frame.
+  final int frameIndex;
+
+  /// Offset of [samples] in the final waveform.
+  final int sampleOffset;
 }

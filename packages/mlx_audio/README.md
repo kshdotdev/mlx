@@ -29,7 +29,11 @@ import 'package:mlx_audio/mlx_audio.dart';
 
 final model = await STT.loadModel('mlx-community/parakeet-tdt-0.6b-v2');
 final audio = await loadAudioMono16k('audio.wav');
-print(model.generate(audio).text);
+try {
+  print(model.generate(audio).text);
+} finally {
+  model.close();
+}
 ```
 
 Or from the CLI:
@@ -42,9 +46,25 @@ dart run mlx_audio:transcribe --audio audio.wav
 
 ```dart
 final tts = await TTS.loadModel('mlx-community/pocket-tts');
-final out = tts.generate('Hello world.', voice: 'alba');
-writeWavFloat32('hello.wav', out.samples, out.sampleRate);
+try {
+  final out = tts.generate(
+    'Hello world.',
+    voice: 'alba',
+    onAudioChunk: (chunk) {
+      // PCM is available here while synthesis is still running.
+      print('received ${chunk.samples.length} PCM samples');
+    },
+  );
+  writeWavFloat32('hello.wav', out.samples, out.sampleRate);
+} finally {
+  tts.close();
+}
 ```
+
+Both model interfaces accept cooperative cancellation and generation-progress
+callbacks. `close()` is deterministic and idempotent. PocketTTS's
+`onAudioChunk` callback receives owned float32 PCM codec frames incrementally;
+the returned `TtsOutput` remains the complete waveform for compatibility.
 
 ```sh
 dart run mlx_audio:say --text "Hello world." --voice alba --output hello.wav

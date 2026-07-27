@@ -16,7 +16,17 @@ export 'package:mlx/mlx.dart' show DType;
 
 // Shared STT generation types (generation.dart).
 export 'src/core/generation.dart'
-    show SttGenerateParameters, SttOutput, TranscriptionSegment, AlignedToken;
+    show
+        AlignedToken,
+        GenerationCancellation,
+        GenerationCancellationController,
+        GenerationCancellationToken,
+        GenerationCancelledException,
+        GenerationProgress,
+        GenerationStage,
+        SttGenerateParameters,
+        SttOutput,
+        TranscriptionSegment;
 
 // Host-side audio I/O (audio_io.dart).
 export 'src/core/audio_io.dart'
@@ -39,7 +49,7 @@ export 'src/stt/whisper/whisper_model.dart' show WhisperModel;
 // Text-to-speech: the loader, the model interface, and its params/output.
 export 'src/tts/tts.dart' show TTS;
 export 'src/tts/tts_model.dart'
-    show TtsModel, TtsOutput, TtsGenerateParameters;
+    show TtsAudioChunk, TtsModel, TtsOutput, TtsGenerateParameters;
 
 /// The package version, mirrored from `pubspec.yaml`.
-const String packageVersion = '0.1.0';
+const String packageVersion = '0.2.0';

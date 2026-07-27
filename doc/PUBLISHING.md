@@ -16,15 +16,14 @@ dependencies:
   mlx: ^0.1.0
 ```
 
-During local development this does **not** hit pub.dev. Both packages are members
-of the Dart **workspace** (each has `resolution: workspace`, and the root
-`pubspec.yaml` lists them under `workspace:`). pub resolves `mlx` to the sibling
-`packages/mlx` member because its version satisfies the constraint — verified
-with `dart pub get`, which succeeds even though `mlx` is not yet on pub.dev:
+During local development this does **not** hit pub.dev. Both packages are
+members of the Dart **workspace** (each has `resolution: workspace`, and the
+root `pubspec.yaml` lists them under `workspace:`). Pub resolves `mlx` to the
+sibling `packages/mlx` member because its version satisfies the constraint:
 
 ```
 $ dart pub deps --style=compact --no-dev   # from packages/mlx_audio
-mlx_audio 0.1.0
+mlx_audio 0.2.0
 dependencies:
 - mlx 0.1.0 [ffi]      # <- the workspace sibling, not a pub.dev download
 ```
@@ -33,12 +32,12 @@ No `dependency_overrides` and no `path:` dependency are needed — the workspace
 handles the local link, and the hosted constraint is what consumers resolve from
 pub.dev after publishing.
 
-## Publish order — `mlx` first (required)
+## Publish order
 
-`mlx_audio`'s `mlx: ^0.1.0` constraint can only resolve for external consumers
-once `mlx` is live on pub.dev. **Publish `mlx` first, wait for it to index, then
-publish `mlx_audio`.** Publishing `mlx_audio` first would produce a package no
-one can resolve.
+`mlx 0.1.0` is already hosted. An `mlx_audio`-only release can therefore retain
+`mlx: ^0.1.0` and publish independently. If a future `mlx_audio` release raises
+its minimum `mlx` version, publish that new `mlx` version first and wait for
+pub.dev to index it.
 
 ## Steps
 
@@ -47,15 +46,14 @@ one can resolve.
    make analyze          # dart analyze — no issues
    make test             # both suites
    ```
-2. Bump versions (see policy below) in both `pubspec.yaml` files and add matching
-   `CHANGELOG.md` entries.
-3. Publish `mlx`:
+2. Bump the changed package's `pubspec.yaml`, mirrored `packageVersion`
+   constant, and `CHANGELOG.md`.
+3. If `mlx` changed, publish it first:
    ```sh
    cd packages/mlx
    dart pub publish
    ```
-4. **Wait for pub.dev to index `mlx`** — the version's page and search entry must
-   be live (usually a few minutes) before the next step can resolve it.
+4. If `mlx_audio` requires that new version, wait for pub.dev to index `mlx`.
 5. Publish `mlx_audio`:
    ```sh
    cd packages/mlx_audio
@@ -64,12 +62,12 @@ one can resolve.
 
 ## Version-bump policy (pre-1.0)
 
-While both packages are `0.y.z`, bump them in **lockstep minor** steps: release
-`mlx` and `mlx_audio` together at the same `0.(y+1).0`.
+Version each package according to its own public API. A release that changes
+only `mlx_audio` does not require an artificial `mlx` version bump.
 
-Because caret ranges treat `0.x` specially — `^0.1.0` means `>=0.1.0 <0.2.0` —
-each minor bump of `mlx` also requires bumping the constraint in
-`packages/mlx_audio/pubspec.yaml`:
+Because caret ranges treat `0.x` specially — `^0.1.0` means
+`>=0.1.0 <0.2.0` — an `mlx` minor bump requires reviewing and, when the new API
+is required, updating the constraint in `packages/mlx_audio/pubspec.yaml`:
 
 ```yaml
 # when mlx goes 0.1.0 -> 0.2.0:
@@ -77,9 +75,8 @@ dependencies:
   mlx: ^0.2.0
 ```
 
-Patch releases (`0.y.z` -> `0.y.(z+1)`) may be made independently for fixes that
-do not cross the package boundary; a patch bump of `mlx` stays within
-`mlx_audio`'s existing `^0.y.0` constraint, so no constraint edit is needed.
+Patch releases remain within an existing `^0.y.0` range. Always prove hosted
+resolution outside the workspace before publishing a dependent package.
 
 ## Consumer setup (the native-library story)
 
@@ -126,8 +123,7 @@ cd packages/mlx       && dart pub publish --dry-run
 cd packages/mlx_audio && dart pub publish --dry-run
 ```
 
-Note on the `mlx_audio` → `mlx` dependency: because both are workspace members,
-the dry-run resolves `mlx: ^0.1.0` to the local sibling and reports it clean.
-The requirement that **`mlx` be published first** (so external consumers can
-resolve that constraint) is enforced server-side, not by the dry-run — hence the
-publish order above.
+Because both packages are workspace members, the dry-run resolves `mlx` to the
+local sibling. Also copy `mlx_audio` outside the workspace and run
+`dart pub get` there to prove the declared hosted constraint resolves for an
+external consumer.

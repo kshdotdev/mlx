@@ -36,25 +36,38 @@ const List<String> _formats = <String>['txt', 'srt', 'vtt', 'json'];
 Future<void> main(List<String> args) async {
   final parser = ArgParser()
     ..addOption('audio', help: 'Input audio file (WAV). Required.')
-    ..addOption('model',
-        defaultsTo: kSupportedModelRepo,
-        help: 'Model repo id or a local model directory. Parakeet-TDT '
-            '(default) or Whisper (e.g. openai/whisper-tiny).')
-    ..addOption('output-path',
-        help: 'Output path stem. The format extension is appended. '
-            'Omit to print to stdout.')
-    ..addOption('format',
-        defaultsTo: 'txt',
-        allowed: _formats,
-        help: 'Output format.')
-    ..addOption('language',
-        help: 'Language hint (e.g. en, fr) for multilingual models like '
-            'Whisper. Whisper-tiny has no auto-detect, so omitting this yields '
-            'degenerate output; ignored by English-only Parakeet.')
-    ..addFlag('verbose',
-        negatable: false, help: 'Print timing statistics to stderr.')
-    ..addFlag('help',
-        abbr: 'h', negatable: false, help: 'Show this help.');
+    ..addOption(
+      'model',
+      defaultsTo: kSupportedModelRepo,
+      help:
+          'Model repo id or a local model directory. Parakeet-TDT '
+          '(default) or Whisper (e.g. openai/whisper-tiny).',
+    )
+    ..addOption(
+      'output-path',
+      help:
+          'Output path stem. The format extension is appended. '
+          'Omit to print to stdout.',
+    )
+    ..addOption(
+      'format',
+      defaultsTo: 'txt',
+      allowed: _formats,
+      help: 'Output format.',
+    )
+    ..addOption(
+      'language',
+      help:
+          'Language hint (e.g. en, fr) for multilingual models like '
+          'Whisper. Whisper-tiny has no auto-detect, so omitting this yields '
+          'degenerate output; ignored by English-only Parakeet.',
+    )
+    ..addFlag(
+      'verbose',
+      negatable: false,
+      help: 'Print timing statistics to stderr.',
+    )
+    ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   ArgResults opts;
   try {
@@ -127,49 +140,52 @@ Future<void> _run({
   // without --language the prompt omits the language token and the decode goes
   // degenerate. Warn once so the empty/garbage transcript isn't a surprise.
   if (stt is WhisperModel && (language == null || language.isEmpty)) {
-    stderr.writeln('Warning: multilingual Whisper without --language produces '
-        'degenerate output; pass --language en (or the audio\'s language).');
+    stderr.writeln(
+      'Warning: multilingual Whisper without --language produces '
+      'degenerate output; pass --language en (or the audio\'s language).',
+    );
   }
 
-  final audio = await loadAudioMono16k(audioPath);
-  final audioSeconds = audio.length / stt.sampleRate;
+  try {
+    final audio = await loadAudioMono16k(audioPath);
+    final audioSeconds = audio.length / stt.sampleRate;
 
-  final genWatch = Stopwatch()..start();
-  // --language applies to multilingual models (Whisper); the English-only
-  // Parakeet ignores it. WhisperModel.generate takes params; SttModel does not.
-  final output = (stt is WhisperModel && language != null && language.isNotEmpty)
-      ? stt.generate(
-          audio,
-          params: stt.defaultGenerationParameters.copyWith(language: language),
-        )
-      : stt.generate(audio);
-  genWatch.stop();
+    final genWatch = Stopwatch()..start();
+    final params = language == null || language.isEmpty
+        ? null
+        : const SttGenerateParameters().copyWith(language: language);
+    final output = stt.generate(audio, params: params);
+    genWatch.stop();
 
-  final rendered = _render(output, format);
+    final rendered = _render(output, format);
 
-  if (outputPath != null && outputPath.isNotEmpty) {
-    final path = _outputPathFor(outputPath, format);
-    File(path).parent.createSync(recursive: true);
-    File(path).writeAsStringSync(rendered);
-    if (verbose) stderr.writeln('Saved file to: $path');
-  } else {
-    stdout.writeln(rendered);
-  }
+    if (outputPath != null && outputPath.isNotEmpty) {
+      final path = _outputPathFor(outputPath, format);
+      File(path).parent.createSync(recursive: true);
+      File(path).writeAsStringSync(rendered);
+      if (verbose) stderr.writeln('Saved file to: $path');
+    } else {
+      stdout.writeln(rendered);
+    }
 
-  if (verbose) {
-    final genSeconds = genWatch.elapsedMilliseconds / 1000.0;
-    final rtfx = genSeconds > 0 ? audioSeconds / genSeconds : double.infinity;
-    stderr.writeln('==========');
-    stderr.writeln('Load: ${loadWatch.elapsedMilliseconds} ms');
-    stderr.writeln('Audio: ${audioSeconds.toStringAsFixed(2)} s');
-    stderr.writeln('Generate: ${genWatch.elapsedMilliseconds} ms');
-    stderr.writeln('RTFx: ${rtfx.toStringAsFixed(1)}x');
+    if (verbose) {
+      final genSeconds = genWatch.elapsedMilliseconds / 1000.0;
+      final rtfx = genSeconds > 0 ? audioSeconds / genSeconds : double.infinity;
+      stderr.writeln('==========');
+      stderr.writeln('Load: ${loadWatch.elapsedMilliseconds} ms');
+      stderr.writeln('Audio: ${audioSeconds.toStringAsFixed(2)} s');
+      stderr.writeln('Generate: ${genWatch.elapsedMilliseconds} ms');
+      stderr.writeln('RTFx: ${rtfx.toStringAsFixed(1)}x');
+    }
+  } finally {
+    stt.close();
   }
 }
 
 void _reportProgress(HubProgress p) {
   stderr.writeln(
-      'Downloading ${p.file}: ${p.completedFiles}/${p.totalFiles} files');
+    'Downloading ${p.file}: ${p.completedFiles}/${p.totalFiles} files',
+  );
 }
 
 /// Renders [output] in the requested [format].
@@ -185,14 +201,10 @@ String _render(SttOutput output, String format) {
       return _renderJson(output);
     case 'srt':
       final segs = output.segments;
-      return (segs == null || segs.isEmpty)
-          ? output.text
-          : _renderSrt(segs);
+      return (segs == null || segs.isEmpty) ? output.text : _renderSrt(segs);
     case 'vtt':
       final segs = output.segments;
-      return (segs == null || segs.isEmpty)
-          ? output.text
-          : _renderVtt(segs);
+      return (segs == null || segs.isEmpty) ? output.text : _renderVtt(segs);
     case 'txt':
     default:
       return output.text;
@@ -228,8 +240,10 @@ String _renderSrt(List<TranscriptionSegment> segments) {
   for (var i = 0; i < segments.length; i++) {
     final s = segments[i];
     lines.add('${i + 1}');
-    lines.add('${_timestamp(s.start, forVtt: false)} --> '
-        '${_timestamp(s.end, forVtt: false)}');
+    lines.add(
+      '${_timestamp(s.start, forVtt: false)} --> '
+      '${_timestamp(s.end, forVtt: false)}',
+    );
     lines.add(s.text);
     lines.add('');
   }
@@ -241,8 +255,10 @@ String _renderVtt(List<TranscriptionSegment> segments) {
   for (var i = 0; i < segments.length; i++) {
     final s = segments[i];
     lines.add('${i + 1}');
-    lines.add('${_timestamp(s.start, forVtt: true)} --> '
-        '${_timestamp(s.end, forVtt: true)}');
+    lines.add(
+      '${_timestamp(s.start, forVtt: true)} --> '
+      '${_timestamp(s.end, forVtt: true)}',
+    );
     lines.add(s.text);
     lines.add('');
   }
@@ -272,12 +288,16 @@ String _outputPathFor(String stem, String format) {
 
 void _printUsage(ArgParser parser) {
   stderr.writeln('Usage:');
-  stderr.writeln('  dart run mlx_audio:transcribe --audio <path> '
-      '[--model <repo|dir>] [--output-path <stem>] '
-      '[--format txt|srt|vtt|json] [--language <code>] [--verbose]');
+  stderr.writeln(
+    '  dart run mlx_audio:transcribe --audio <path> '
+    '[--model <repo|dir>] [--output-path <stem>] '
+    '[--format txt|srt|vtt|json] [--language <code>] [--verbose]',
+  );
   stderr.writeln('');
-  stderr.writeln('Transcribe audio with Parakeet-TDT or Whisper '
-      'speech-to-text.');
+  stderr.writeln(
+    'Transcribe audio with Parakeet-TDT or Whisper '
+    'speech-to-text.',
+  );
   stderr.writeln('');
   stderr.writeln(parser.usage);
 }

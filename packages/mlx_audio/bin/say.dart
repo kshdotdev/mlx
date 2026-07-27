@@ -38,28 +38,38 @@ const String _defaultModel = 'mlx-community/pocket-tts';
 
 Future<void> main(List<String> args) async {
   final parser = ArgParser()
-    ..addOption('text',
-        abbr: 't', help: 'Text to synthesize. Required.')
-    ..addOption('model',
-        defaultsTo: _defaultModel,
-        help: 'Model repo id or a local model directory (PocketTTS).')
-    ..addOption('voice',
-        abbr: 'v',
-        defaultsTo: 'alba',
-        help: 'Predefined voice id (e.g. alba, jean, marius).')
-    ..addOption('output',
-        abbr: 'o',
-        defaultsTo: 'output.wav',
-        help: 'Output WAV path (float32 @ the model sample rate).')
-    ..addOption('temperature',
-        defaultsTo: '0.7', help: 'Sampling temperature.')
-    ..addOption('seed',
-        help: 'PORT EXTENSION: seed the MLX RNG before generation for a '
-            'reproducible run (the Swift/python CLIs have no seed).')
-    ..addFlag('verbose',
-        negatable: false,
-        help: 'Print timing statistics (load/generate ms, frames, RTFx, peak '
-            'memory) to stderr.')
+    ..addOption('text', abbr: 't', help: 'Text to synthesize. Required.')
+    ..addOption(
+      'model',
+      defaultsTo: _defaultModel,
+      help: 'Model repo id or a local model directory (PocketTTS).',
+    )
+    ..addOption(
+      'voice',
+      abbr: 'v',
+      defaultsTo: 'alba',
+      help: 'Predefined voice id (e.g. alba, jean, marius).',
+    )
+    ..addOption(
+      'output',
+      abbr: 'o',
+      defaultsTo: 'output.wav',
+      help: 'Output WAV path (float32 @ the model sample rate).',
+    )
+    ..addOption('temperature', defaultsTo: '0.7', help: 'Sampling temperature.')
+    ..addOption(
+      'seed',
+      help:
+          'PORT EXTENSION: seed the MLX RNG before generation for a '
+          'reproducible run (the Swift/python CLIs have no seed).',
+    )
+    ..addFlag(
+      'verbose',
+      negatable: false,
+      help:
+          'Print timing statistics (load/generate ms, frames, RTFx, peak '
+          'memory) to stderr.',
+    )
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   ArgResults opts;
@@ -137,38 +147,45 @@ Future<void> _run({
   );
   loadWatch.stop();
 
-  final out = tts.generate(
-    text,
-    voice: voice,
-    params: TtsGenerateParameters(temperature: temperature, seed: seed),
-  );
+  try {
+    final out = tts.generate(
+      text,
+      voice: voice,
+      params: TtsGenerateParameters(temperature: temperature, seed: seed),
+    );
 
-  writeWavFloat32(output, out.samples, out.sampleRate);
-  stdout.writeln('Wrote WAV to $output');
+    writeWavFloat32(output, out.samples, out.sampleRate);
+    stdout.writeln('Wrote WAV to $output');
 
-  if (verbose) {
-    stderr.writeln('==========');
-    stderr.writeln('Load: ${loadWatch.elapsedMilliseconds} ms');
-    stderr.writeln('Frames: ${out.frameCount}');
-    stderr.writeln('Audio: ${out.audioDuration.toStringAsFixed(2)} s');
-    stderr.writeln(
-        'Generate: ${(out.generationTime * 1000).round()} ms');
-    stderr.writeln('RTFx: ${out.realTimeFactor.toStringAsFixed(2)}x');
-    stderr.writeln(
-        'Peak memory: ${out.peakMemoryUsage.toStringAsFixed(3)} GB');
+    if (verbose) {
+      stderr.writeln('==========');
+      stderr.writeln('Load: ${loadWatch.elapsedMilliseconds} ms');
+      stderr.writeln('Frames: ${out.frameCount}');
+      stderr.writeln('Audio: ${out.audioDuration.toStringAsFixed(2)} s');
+      stderr.writeln('Generate: ${(out.generationTime * 1000).round()} ms');
+      stderr.writeln('RTFx: ${out.realTimeFactor.toStringAsFixed(2)}x');
+      stderr.writeln(
+        'Peak memory: ${out.peakMemoryUsage.toStringAsFixed(3)} GB',
+      );
+    }
+  } finally {
+    tts.close();
   }
 }
 
 void _reportProgress(HubProgress p) {
   stderr.writeln(
-      'Downloading ${p.file}: ${p.completedFiles}/${p.totalFiles} files');
+    'Downloading ${p.file}: ${p.completedFiles}/${p.totalFiles} files',
+  );
 }
 
 void _printUsage(ArgParser parser) {
   stderr.writeln('Usage:');
-  stderr.writeln('  dart run mlx_audio:say --text "Hello world" '
-      '[--model <repo|dir>] [--voice alba] [--output out.wav] '
-      '[--temperature 0.7] [--seed N] [--verbose]');
+  stderr.writeln(
+    '  dart run mlx_audio:say --text "Hello world" '
+    '[--model <repo|dir>] [--voice alba] [--output out.wav] '
+    '[--temperature 0.7] [--seed N] [--verbose]',
+  );
   stderr.writeln('');
   stderr.writeln('Synthesize speech from text with PocketTTS.');
   stderr.writeln('');

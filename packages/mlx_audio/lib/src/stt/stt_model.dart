@@ -16,8 +16,19 @@ abstract interface class SttModel {
   ///
   /// The audio must already be mono and at [sampleRate] (use
   /// `loadAudioMono16k` for the 16 kHz front-end most models expect).
-  SttOutput generate(Float32List audio);
+  SttOutput generate(
+    Float32List audio, {
+    SttGenerateParameters? params,
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+  });
 
   /// The sample rate (Hz) the model's front-end expects for [generate].
   int get sampleRate;
+
+  /// Whether [close] has released this model.
+  bool get isClosed;
+
+  /// Deterministically releases model weights. Repeated calls have no effect.
+  void close();
 }

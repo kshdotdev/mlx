@@ -48,10 +48,14 @@ class WhisperSubmodels extends Module {
     QuantizationContext quant = QuantizationContext.none,
     String path = 'model',
   }) {
-    child('encoder',
-        WhisperEncoder(config, quant: quant, path: '$path.encoder'));
-    child('decoder',
-        WhisperDecoder(config, quant: quant, path: '$path.decoder'));
+    child(
+      'encoder',
+      WhisperEncoder(config, quant: quant, path: '$path.encoder'),
+    );
+    child(
+      'decoder',
+      WhisperDecoder(config, quant: quant, path: '$path.decoder'),
+    );
   }
 
   WhisperEncoder get encoder => childOf('encoder')! as WhisperEncoder;
@@ -79,6 +83,21 @@ class WhisperModel extends Module implements SttModel {
   final WhisperGenerationConfig? generationConfig;
 
   WhisperTokenizer? _tokenizer;
+  bool _closed = false;
+
+  @override
+  bool get isClosed => _closed;
+
+  @override
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    final owned = Set<MlxArray>.identity()..addAll(parameters().values);
+    for (final parameter in owned) {
+      parameter.dispose();
+    }
+    clearCache();
+  }
 
   WhisperSubmodels get _submodels => childOf('model')! as WhisperSubmodels;
   WhisperEncoder get encoder => _submodels.encoder;
@@ -90,7 +109,8 @@ class WhisperModel extends Module implements SttModel {
 
   /// Default generation parameters (`WhisperModel.defaultGenerationParameters`).
   /// Language is caller-supplied only (no auto-detection — matches the Swift).
-  SttGenerateParameters get defaultGenerationParameters => SttGenerateParameters(
+  SttGenerateParameters get defaultGenerationParameters =>
+      SttGenerateParameters(
         maxTokens: config.maxTargetPositions - 16,
         temperature: 0.0,
         topP: 1.0,
@@ -308,8 +328,9 @@ class WhisperModel extends Module implements SttModel {
     WhisperGenerationConfig? modelGenerationConfig;
     final gcFile = File('${dir.path}/generation_config.json');
     if (gcFile.existsSync()) {
-      modelGenerationConfig =
-          WhisperGenerationConfig.fromJsonString(await gcFile.readAsString());
+      modelGenerationConfig = WhisperGenerationConfig.fromJsonString(
+        await gcFile.readAsString(),
+      );
     }
 
     // Quantized checkpoints (OUR EXTENSION — upstream Swift has no Whisper quant
@@ -318,7 +339,10 @@ class WhisperModel extends Module implements SttModel {
     // context has to exist BEFORE construction (construction-time selection).
     final sanitized = loadSanitizedWeights(dir, config);
     final quant = config.isQuantized
-        ? QuantizationContext.fromWeights(sanitized, config: config.quantization)
+        ? QuantizationContext.fromWeights(
+            sanitized,
+            config: config.quantization,
+          )
         : QuantizationContext.none;
     final model = WhisperModel(
       config,
@@ -348,7 +372,8 @@ class WhisperModel extends Module implements SttModel {
         final fetchedGc = File('${fetched.path}/generation_config.json');
         if (fetchedGc.existsSync()) {
           tokenizerGenerationConfig = WhisperGenerationConfig.fromJsonString(
-              await fetchedGc.readAsString());
+            await fetchedGc.readAsString(),
+          );
         }
       }
     }
@@ -378,12 +403,13 @@ class WhisperModel extends Module implements SttModel {
     Directory dir,
     WhisperConfig config,
   ) {
-    final shards = dir
-        .listSync()
-        .whereType<File>()
-        .where((File f) => f.path.endsWith('.safetensors'))
-        .toList()
-      ..sort((File a, File b) => a.path.compareTo(b.path));
+    final shards =
+        dir
+            .listSync()
+            .whereType<File>()
+            .where((File f) => f.path.endsWith('.safetensors'))
+            .toList()
+          ..sort((File a, File b) => a.path.compareTo(b.path));
     if (shards.isEmpty) {
       throw UnsupportedError(
         'No .safetensors weights found in ${dir.path}. mlx-community Whisper '
@@ -407,8 +433,15 @@ class WhisperModel extends Module implements SttModel {
   /// `temperature` affect this greedy path (chunking always uses the fixed 30 s
   /// window). Disposes all intermediates.
   @override
-  SttOutput generate(Float32List audio, {SttGenerateParameters? params}) {
+  SttOutput generate(
+    Float32List audio, {
+    SttGenerateParameters? params,
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+  }) {
+    _ensureOpen();
     final p = params ?? defaultGenerationParameters;
+    cancellationToken?.throwIfCancelled();
     final tokenizer = _tokenizer;
     if (tokenizer == null) {
       throw StateError(
@@ -419,6 +452,13 @@ class WhisperModel extends Module implements SttModel {
     // Reset the high-water mark so the reported peak reflects THIS run.
     resetPeakMemory();
     final chunks = _chunkAudioFor30sWindows(audio);
+    onProgress?.call(
+      GenerationProgress(
+        stage: GenerationStage.preparing,
+        completed: 0,
+        total: chunks.length,
+      ),
+    );
 
     final allText = <String>[];
     final segments = <TranscriptionSegment>[];
@@ -426,8 +466,23 @@ class WhisperModel extends Module implements SttModel {
     var totalGenerationTokens = 0;
     String? detectedLanguage;
 
-    for (final chunk in chunks) {
-      final result = _transcribeChunk(chunk.audio, tokenizer, p);
+    for (var chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+      cancellationToken?.throwIfCancelled();
+      final chunk = chunks[chunkIndex];
+      onProgress?.call(
+        GenerationProgress(
+          stage: GenerationStage.encoding,
+          completed: chunkIndex,
+          total: chunks.length,
+        ),
+      );
+      final result = _transcribeChunk(
+        chunk.audio,
+        tokenizer,
+        p,
+        cancellationToken: cancellationToken,
+        onProgress: onProgress,
+      );
       totalPromptTokens += result.promptTokens;
       totalGenerationTokens += result.generationTokens;
       detectedLanguage ??= result.language;
@@ -435,16 +490,26 @@ class WhisperModel extends Module implements SttModel {
       final trimmed = result.text.trim();
       if (trimmed.isNotEmpty) {
         allText.add(trimmed);
-        final durationSeconds = chunk.audio.length / WhisperAudioConfig.sampleRate;
-        segments.add(TranscriptionSegment(
-          start: chunk.offsetSeconds,
-          end: chunk.offsetSeconds + durationSeconds,
-          text: trimmed,
-        ));
+        final durationSeconds =
+            chunk.audio.length / WhisperAudioConfig.sampleRate;
+        segments.add(
+          TranscriptionSegment(
+            start: chunk.offsetSeconds,
+            end: chunk.offsetSeconds + durationSeconds,
+            text: trimmed,
+          ),
+        );
       }
     }
 
     watch.stop();
+    onProgress?.call(
+      GenerationProgress(
+        stage: GenerationStage.completed,
+        completed: chunks.length,
+        total: chunks.length,
+      ),
+    );
     final elapsed = watch.elapsedMicroseconds / 1e6;
     final combined = allText.join(' ');
     final totalTokens = totalPromptTokens + totalGenerationTokens;
@@ -467,11 +532,13 @@ class WhisperModel extends Module implements SttModel {
   _ChunkResult _transcribeChunk(
     Float32List audio,
     WhisperTokenizer tokenizer,
-    SttGenerateParameters params,
-  ) {
+    SttGenerateParameters params, {
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+  }) {
+    cancellationToken?.throwIfCancelled();
     final audioArr = MlxArray.fromFloat32(audio, <int>[audio.length]);
-    final features =
-        whisperEncoderFeatures(audioArr, nMels: config.numMelBins);
+    final features = whisperEncoderFeatures(audioArr, nMels: config.numMelBins);
     audioArr.dispose();
     final encoderHidden = encoder(features);
     features.dispose();
@@ -480,12 +547,14 @@ class WhisperModel extends Module implements SttModel {
       for (var i = 0; i < config.decoderLayers; i++) WhisperLayerCache(),
     ];
 
-    final promptIds =
-        tokenizer.buildPromptTokens(params.language, task: 'transcribe');
-    final promptArray = MlxArray.fromInt32(
-      Int32List.fromList(promptIds),
-      <int>[1, promptIds.length],
+    final promptIds = tokenizer.buildPromptTokens(
+      params.language,
+      task: 'transcribe',
     );
+    final promptArray = MlxArray.fromInt32(Int32List.fromList(promptIds), <int>[
+      1,
+      promptIds.length,
+    ]);
     var hidden = decoder(
       promptArray,
       startPosition: 0,
@@ -498,8 +567,10 @@ class WhisperModel extends Module implements SttModel {
     eval(<MlxArray>[logits]);
 
     final generated = <int>[];
-    final beginSuppress =
-        whisperBeginSuppressTokens(generationConfig, tokenizer.endOfTextId);
+    final beginSuppress = whisperBeginSuppressTokens(
+      generationConfig,
+      tokenizer.endOfTextId,
+    );
     final suppress = whisperSuppressTokens(generationConfig);
 
     // max(1, min(params.maxTokens, maxTarget - prompt - 1)) (Swift).
@@ -507,52 +578,62 @@ class WhisperModel extends Module implements SttModel {
     final capped = params.maxTokens < upper ? params.maxTokens : upper;
     final maxTokens = capped < 1 ? 1 : capped;
 
-    for (var step = 0; step < maxTokens; step++) {
-      // Additive -1e9 suppression masks, in the Swift order (see
-      // whisperApplyStepSuppression): step-0 begin-suppress, the always-on
-      // suppress set, then the timestamp region. Returns the base unchanged
-      // only when nothing applied, so guard the dispose with !identical.
-      final stepLogits = whisperApplyStepSuppression(
-        logits,
-        step: step,
-        beginSuppress: beginSuppress,
-        suppress: suppress,
-        timestampBeginId: tokenizer.timestampBeginId,
-      );
+    try {
+      for (var step = 0; step < maxTokens; step++) {
+        cancellationToken?.throwIfCancelled();
+        onProgress?.call(
+          GenerationProgress(
+            stage: GenerationStage.decoding,
+            completed: step,
+            total: maxTokens,
+          ),
+        );
+        // Additive -1e9 suppression masks, in the Swift order (see
+        // whisperApplyStepSuppression): step-0 begin-suppress, the always-on
+        // suppress set, then the timestamp region. Returns the base unchanged
+        // only when nothing applied, so guard the dispose with !identical.
+        final stepLogits = whisperApplyStepSuppression(
+          logits,
+          step: step,
+          beginSuppress: beginSuppress,
+          suppress: suppress,
+          timestampBeginId: tokenizer.timestampBeginId,
+        );
 
-      final nextToken = _sample(stepLogits, params.temperature);
-      if (!identical(stepLogits, logits)) stepLogits.dispose();
+        final nextToken = _sample(stepLogits, params.temperature);
+        if (!identical(stepLogits, logits)) stepLogits.dispose();
 
-      if (nextToken == tokenizer.endOfTextId) break;
-      generated.add(nextToken);
+        if (nextToken == tokenizer.endOfTextId) break;
+        generated.add(nextToken);
 
-      final position = promptIds.length + step;
-      final tokenArray = MlxArray.fromInt32(
-        Int32List.fromList(<int>[nextToken]),
-        <int>[1, 1],
-      );
-      hidden = decoder(
-        tokenArray,
-        startPosition: position,
-        encoderHidden: encoderHidden,
-        caches: caches,
-      );
-      tokenArray.dispose();
-      final nextLogits = _lastLogits(hidden);
-      hidden.dispose();
-      eval(<MlxArray>[nextLogits]);
-      logits.dispose();
-      logits = nextLogits;
+        final position = promptIds.length + step;
+        final tokenArray = MlxArray.fromInt32(
+          Int32List.fromList(<int>[nextToken]),
+          <int>[1, 1],
+        );
+        hidden = decoder(
+          tokenArray,
+          startPosition: position,
+          encoderHidden: encoderHidden,
+          caches: caches,
+        );
+        tokenArray.dispose();
+        final nextLogits = _lastLogits(hidden);
+        hidden.dispose();
+        eval(<MlxArray>[nextLogits]);
+        logits.dispose();
+        logits = nextLogits;
 
-      if (generated.length % 256 == 0) {
-        clearCache();
+        if (generated.length % 256 == 0) {
+          clearCache();
+        }
       }
-    }
-
-    logits.dispose();
-    encoderHidden.dispose();
-    for (final cache in caches) {
-      cache.dispose();
+    } finally {
+      logits.dispose();
+      encoderHidden.dispose();
+      for (final cache in caches) {
+        cache.dispose();
+      }
     }
 
     final text = tokenizer.decode(generated);
@@ -568,6 +649,12 @@ class WhisperModel extends Module implements SttModel {
       }
     }
     return _ChunkResult(text, promptIds.length, generated.length, language);
+  }
+
+  void _ensureOpen() {
+    if (_closed) {
+      throw StateError('WhisperModel is closed.');
+    }
   }
 
   /// `projectToVocab(hidden[0, -1])` → 1-D `[vocab]` logits for the last token.
@@ -615,15 +702,16 @@ class WhisperModel extends Module implements SttModel {
     while (start < total) {
       final end = start + windowSamples < total ? start + windowSamples : total;
       final slice = Float32List.sublistView(audio, start, end);
-      chunks.add(_AudioChunk(
-        Float32List.fromList(slice),
-        start / WhisperAudioConfig.sampleRate,
-      ));
+      chunks.add(
+        _AudioChunk(
+          Float32List.fromList(slice),
+          start / WhisperAudioConfig.sampleRate,
+        ),
+      );
       start = end;
     }
     return chunks;
   }
-
 }
 
 class _AudioChunk {
@@ -634,7 +722,12 @@ class _AudioChunk {
 }
 
 class _ChunkResult {
-  _ChunkResult(this.text, this.promptTokens, this.generationTokens, this.language);
+  _ChunkResult(
+    this.text,
+    this.promptTokens,
+    this.generationTokens,
+    this.language,
+  );
 
   final String text;
   final int promptTokens;
@@ -650,8 +743,7 @@ class _ChunkResult {
 List<int> whisperBeginSuppressTokens(
   WhisperGenerationConfig? generationConfig,
   int endOfTextId,
-) =>
-    generationConfig?.beginSuppressTokens ?? <int>[endOfTextId];
+) => generationConfig?.beginSuppressTokens ?? <int>[endOfTextId];
 
 /// The always-on suppress token set: the generation config's `suppressTokens`
 /// when present, else empty.
@@ -715,8 +807,9 @@ MlxArray whisperApplyStepSuppression(
 
 MlxArray _addSuppressionMask(MlxArray logits, Float32List mask) {
   final maskArr = MlxArray.fromFloat32(mask, <int>[mask.length]);
-  final casted =
-      maskArr.dtype == logits.dtype ? maskArr : maskArr.astype(logits.dtype);
+  final casted = maskArr.dtype == logits.dtype
+      ? maskArr
+      : maskArr.astype(logits.dtype);
   if (!identical(casted, maskArr)) maskArr.dispose();
   final out = add(logits, casted);
   casted.dispose();

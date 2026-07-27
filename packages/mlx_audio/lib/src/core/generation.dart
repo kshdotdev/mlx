@@ -8,6 +8,97 @@
 /// event enum yet — those arrive with a concrete model in a later phase).
 library;
 
+import 'dart:async';
+
+/// Stable phases reported while a model is doing inference.
+enum GenerationStage { preparing, encoding, decoding, synthesizing, completed }
+
+/// Provider-neutral progress for a single generation call.
+///
+/// [completed] and [total] describe model-dependent work units (audio windows,
+/// decoder tokens, or codec frames). Callers that only need a progress bar can
+/// use [fraction].
+class GenerationProgress {
+  const GenerationProgress({
+    required this.stage,
+    required this.completed,
+    this.total,
+  }) : assert(completed >= 0),
+       assert(total == null || total >= 0),
+       assert(total == null || completed <= total);
+
+  final GenerationStage stage;
+  final int completed;
+  final int? total;
+
+  /// Progress in the inclusive range 0–1, or `null` when the total is unknown.
+  double? get fraction {
+    final value = total;
+    if (value == null) return null;
+    if (value == 0) return stage == GenerationStage.completed ? 1 : 0;
+    return completed / value;
+  }
+}
+
+/// Immutable reason attached to cooperative generation cancellation.
+class GenerationCancellation {
+  const GenerationCancellation({this.reason = 'cancelled'});
+
+  final String reason;
+}
+
+/// Read-only cancellation signal checked at safe inference boundaries.
+class GenerationCancellationToken {
+  GenerationCancellationToken._(this._controller);
+
+  final GenerationCancellationController _controller;
+
+  bool get isCancelled => _controller.isCancelled;
+
+  GenerationCancellation? get cancellation => _controller.cancellation;
+
+  Future<GenerationCancellation> get whenCancelled =>
+      _controller._completion.future;
+
+  void throwIfCancelled() {
+    final value = cancellation;
+    if (value != null) {
+      throw GenerationCancelledException(value);
+    }
+  }
+}
+
+/// Owns a cancellation token and can request cancellation once.
+class GenerationCancellationController {
+  GenerationCancellationController()
+    : _completion = Completer<GenerationCancellation>() {
+    token = GenerationCancellationToken._(this);
+  }
+
+  final Completer<GenerationCancellation> _completion;
+  late final GenerationCancellationToken token;
+  GenerationCancellation? cancellation;
+
+  bool get isCancelled => _completion.isCompleted;
+
+  void cancel([GenerationCancellation value = const GenerationCancellation()]) {
+    if (_completion.isCompleted) return;
+    cancellation = value;
+    _completion.complete(value);
+  }
+}
+
+/// Thrown when a generation call observes cooperative cancellation.
+class GenerationCancelledException implements Exception {
+  const GenerationCancelledException(this.cancellation);
+
+  final GenerationCancellation cancellation;
+
+  @override
+  String toString() =>
+      'GenerationCancelledException(reason: ${cancellation.reason})';
+}
+
 /// Sampling / decoding parameters for STT generation.
 ///
 /// Mirrors `STTGenerateParameters` (Generation.swift). Field names are
@@ -68,20 +159,18 @@ class SttGenerateParameters {
     double? minChunkDuration,
     double? repetitionPenalty,
     int? repetitionContextSize,
-  }) =>
-      SttGenerateParameters(
-        maxTokens: maxTokens ?? this.maxTokens,
-        temperature: temperature ?? this.temperature,
-        topP: topP ?? this.topP,
-        topK: topK ?? this.topK,
-        verbose: verbose ?? this.verbose,
-        language: language ?? this.language,
-        chunkDuration: chunkDuration ?? this.chunkDuration,
-        minChunkDuration: minChunkDuration ?? this.minChunkDuration,
-        repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
-        repetitionContextSize:
-            repetitionContextSize ?? this.repetitionContextSize,
-      );
+  }) => SttGenerateParameters(
+    maxTokens: maxTokens ?? this.maxTokens,
+    temperature: temperature ?? this.temperature,
+    topP: topP ?? this.topP,
+    topK: topK ?? this.topK,
+    verbose: verbose ?? this.verbose,
+    language: language ?? this.language,
+    chunkDuration: chunkDuration ?? this.chunkDuration,
+    minChunkDuration: minChunkDuration ?? this.minChunkDuration,
+    repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
+    repetitionContextSize: repetitionContextSize ?? this.repetitionContextSize,
+  );
 }
 
 /// A single decoded token with its aligned time span (seconds).

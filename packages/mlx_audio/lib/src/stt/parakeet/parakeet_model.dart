@@ -51,18 +51,24 @@ class ParakeetTdtModel extends Module implements SttModel {
     ParakeetTdtConfig config,
     this.computeDtype, {
     QuantizationContext quant = QuantizationContext.none,
-  })  : preprocessConfig = config.preprocessor,
-        encoderConfig = config.encoder,
-        vocabulary = config.joint.vocabulary,
-        durations = config.decoding.durations,
-        maxSymbols = config.decoding.greedy?.maxSymbols,
-        blankTokenId = config.joint.vocabulary.length {
-    child('encoder',
-        ConformerEncoder(config.encoder, quant: quant, path: 'encoder'));
-    child('decoder',
-        PredictNetwork(config.decoder, quant: quant, path: 'decoder'));
+  }) : preprocessConfig = config.preprocessor,
+       encoderConfig = config.encoder,
+       vocabulary = config.joint.vocabulary,
+       durations = config.decoding.durations,
+       maxSymbols = config.decoding.greedy?.maxSymbols,
+       blankTokenId = config.joint.vocabulary.length {
+    child(
+      'encoder',
+      ConformerEncoder(config.encoder, quant: quant, path: 'encoder'),
+    );
+    child(
+      'decoder',
+      PredictNetwork(config.decoder, quant: quant, path: 'decoder'),
+    );
     final joint = child(
-        'joint', JointNetwork(config.joint, quant: quant, path: 'joint'));
+      'joint',
+      JointNetwork(config.joint, quant: quant, path: 'joint'),
+    );
 
     // blankTokenId = vocabulary.count (NeMo convention); num_classes must agree.
     if (config.joint.numClasses != vocabulary.length) {
@@ -98,6 +104,21 @@ class ParakeetTdtModel extends Module implements SttModel {
 
   /// Compute dtype applied to float params after load and to encoder features.
   final DType computeDtype;
+  bool _closed = false;
+
+  @override
+  bool get isClosed => _closed;
+
+  @override
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    final owned = Set<MlxArray>.identity()..addAll(parameters().values);
+    for (final parameter in owned) {
+      parameter.dispose();
+    }
+    clearCache();
+  }
 
   ConformerEncoder get encoder => childOf('encoder')! as ConformerEncoder;
   PredictNetwork get predictNetwork => childOf('decoder')! as PredictNetwork;
@@ -117,17 +138,17 @@ class ParakeetTdtModel extends Module implements SttModel {
     Directory dir, {
     DType computeDtype = DType.float32,
   }) async {
-    final configText =
-        await File('${dir.path}/config.json').readAsString();
+    final configText = await File('${dir.path}/config.json').readAsString();
     final config = ParakeetTdtConfig.parse(configText);
 
     // Merge every *.safetensors shard (later shards win on key collision).
-    final shards = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.safetensors'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final shards =
+        dir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.safetensors'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
     if (shards.isEmpty) {
       throw ParakeetConfigException(
         'No .safetensors weights found in ${dir.path}.',
@@ -153,7 +174,10 @@ class ParakeetTdtModel extends Module implements SttModel {
     // REMAPPED map is the per-layer quantize gate, so the context must exist
     // before construction (construction-time selection, not a post-load swap).
     final quant = config.isQuantized
-        ? QuantizationContext.fromWeights(sanitized, config: config.quantization)
+        ? QuantizationContext.fromWeights(
+            sanitized,
+            config: config.quantization,
+          )
         : QuantizationContext.none;
     final model = ParakeetTdtModel._(config, computeDtype, quant: quant);
     if (quant.isActive) validateQuantizedWeights(sanitized);
@@ -187,9 +211,9 @@ class ParakeetTdtModel extends Module implements SttModel {
   }
 
   /// Default generation parameters, mirroring `ParakeetModel.defaultGenerationParameters`
-  /// (ParakeetModel.swift:58). Only [SttGenerateParameters.language] is consulted
-  /// by the single whole-clip [generate]; the chunking/sampling fields are wired
-  /// for parity with the Swift and future phases.
+  /// (ParakeetModel.swift:58). The greedy path applies
+  /// [SttGenerateParameters.maxTokens]; Parakeet remains English-only and the
+  /// sampling/chunking fields are retained for interface parity.
   SttGenerateParameters get defaultGenerationParameters =>
       const SttGenerateParameters(
         maxTokens: 8192,
@@ -206,14 +230,47 @@ class ParakeetTdtModel extends Module implements SttModel {
   /// alignment → SttOutput`. Single whole-clip chunk (the Swift `chunkDuration
   /// <= 0` path); no streaming/long-form chunking. Disposes all intermediates.
   @override
-  SttOutput generate(Float32List audio16k) {
-    final enc = encode(audio16k);
-    // Mirror the Swift `eval(batchFeatures, lengths)` before the decode loop.
-    eval(<MlxArray>[enc.encoded, enc.length]);
-    final maxLength = enc.length.itemInt();
+  SttOutput generate(
+    Float32List audio16k, {
+    SttGenerateParameters? params,
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+  }) {
+    _ensureOpen();
+    final p = params ?? defaultGenerationParameters;
+    cancellationToken?.throwIfCancelled();
+    onProgress?.call(
+      const GenerationProgress(
+        stage: GenerationStage.preparing,
+        completed: 0,
+        total: 1,
+      ),
+    );
 
-    final hypothesis = decodeTDTSerial(enc.encoded, maxLength);
-    enc.dispose();
+    final enc = encode(audio16k);
+    List<NemoAlignedToken> hypothesis;
+    try {
+      cancellationToken?.throwIfCancelled();
+      onProgress?.call(
+        const GenerationProgress(
+          stage: GenerationStage.encoding,
+          completed: 1,
+          total: 1,
+        ),
+      );
+      // Mirror the Swift `eval(batchFeatures, lengths)` before the decode loop.
+      eval(<MlxArray>[enc.encoded, enc.length]);
+      final maxLength = enc.length.itemInt();
+      hypothesis = decodeTDTSerial(
+        enc.encoded,
+        maxLength,
+        maxTokens: p.maxTokens,
+        cancellationToken: cancellationToken,
+        onProgress: onProgress,
+      );
+    } finally {
+      enc.dispose();
+    }
 
     final sentences = NemoAlignment.tokensToSentences(hypothesis);
     final result = NemoAlignment.sentencesToResult(sentences);
@@ -236,11 +293,19 @@ class ParakeetTdtModel extends Module implements SttModel {
         ),
     ];
 
-    return SttOutput(
+    final output = SttOutput(
       text: result.text,
       segments: segments,
       language: defaultGenerationParameters.language,
     );
+    onProgress?.call(
+      const GenerationProgress(
+        stage: GenerationStage.completed,
+        completed: 1,
+        total: 1,
+      ),
+    );
+    return output;
   }
 
   /// Greedy TDT decode over the whole clip. Port of
@@ -257,7 +322,13 @@ class ParakeetTdtModel extends Module implements SttModel {
   /// hidden/cell are evaluated once per step (ParakeetModel.swift:424). Dispose
   /// discipline follows parakeet_conformer.dart — every per-step intermediate is
   /// released, and a superseded LSTM state is disposed the moment it is replaced.
-  List<NemoAlignedToken> decodeTDTSerial(MlxArray encoded, int maxLength) {
+  List<NemoAlignedToken> decodeTDTSerial(
+    MlxArray encoded,
+    int maxLength, {
+    int? maxTokens,
+    GenerationCancellationToken? cancellationToken,
+    void Function(GenerationProgress progress)? onProgress,
+  }) {
     final blank = blankTokenId;
     final numClasses = jointNetwork.numClasses;
 
@@ -266,6 +337,7 @@ class ParakeetTdtModel extends Module implements SttModel {
 
     var t = 0;
     var newSymbols = 0;
+    var generatedTokens = 0;
 
     var (hidden, cell) = predictNetwork.zeroState(1);
     if (computeDtype != DType.float32) {
@@ -276,77 +348,105 @@ class ParakeetTdtModel extends Module implements SttModel {
       cell.dispose();
       cell = c;
     }
-    var currentToken =
-        MlxArray.fromInt32(Int32List.fromList(<int>[lastToken]), <int>[1, 1]);
+    var currentToken = MlxArray.fromInt32(
+      Int32List.fromList(<int>[lastToken]),
+      <int>[1, 1],
+    );
 
-    while (t < maxLength) {
-      final frame = encoded.sliceAxis(1, begin: t, end: t + 1); // [1, 1, D]
-      final (pred, (hNew, cNew)) =
-          predictNetwork.step(currentToken, hidden, cell, blankId: blank);
-      final logits = jointNetwork(frame, pred); // [1, 1, 1, numClasses]
-      frame.dispose();
-      pred.dispose();
+    try {
+      while (t < maxLength &&
+          (maxTokens == null || generatedTokens < maxTokens)) {
+        cancellationToken?.throwIfCancelled();
+        onProgress?.call(
+          GenerationProgress(
+            stage: GenerationStage.decoding,
+            completed: t,
+            total: maxLength,
+          ),
+        );
+        final frame = encoded.sliceAxis(1, begin: t, end: t + 1); // [1, 1, D]
+        final (pred, (hNew, cNew)) = predictNetwork.step(
+          currentToken,
+          hidden,
+          cell,
+          blankId: blank,
+        );
+        final logits = jointNetwork(frame, pred); // [1, 1, 1, numClasses]
+        frame.dispose();
+        pred.dispose();
 
-      final flat = logits.reshaped(<int>[numClasses]);
-      logits.dispose();
-      final tokenLogits = flat.sliceAxis(0, begin: 0, end: blank + 1);
-      final durationLogits = flat.sliceAxis(0, begin: blank + 1);
-      flat.dispose();
-      final tokenArg = argMax(tokenLogits).astype(DType.int32);
-      final durArg = argMax(durationLogits).astype(DType.int32);
-      tokenLogits.dispose();
-      durationLogits.dispose();
+        final flat = logits.reshaped(<int>[numClasses]);
+        logits.dispose();
+        final tokenLogits = flat.sliceAxis(0, begin: 0, end: blank + 1);
+        final durationLogits = flat.sliceAxis(0, begin: blank + 1);
+        flat.dispose();
+        final tokenArg = argMax(tokenLogits).astype(DType.int32);
+        final durArg = argMax(durationLogits).astype(DType.int32);
+        tokenLogits.dispose();
+        durationLogits.dispose();
 
-      // Eval the step's decisions + proposed state together (Swift cadence).
-      eval(<MlxArray>[tokenArg, durArg, hNew, cNew]);
-      final token = tokenArg.itemInt();
-      final decisionIndex = durArg.itemInt();
-      tokenArg.dispose();
-      durArg.dispose();
+        // Eval the step's decisions + proposed state together (Swift cadence).
+        eval(<MlxArray>[tokenArg, durArg, hNew, cNew]);
+        final token = tokenArg.itemInt();
+        final decisionIndex = durArg.itemInt();
+        tokenArg.dispose();
+        durArg.dispose();
 
-      final step = tdtStep(
-        predictedToken: token,
-        blankToken: blank,
-        decisionIndex: decisionIndex,
-        durations: durations,
-        time: t,
-        newSymbols: newSymbols,
-        maxSymbols: maxSymbols,
-      );
+        final step = tdtStep(
+          predictedToken: token,
+          blankToken: blank,
+          decisionIndex: decisionIndex,
+          durations: durations,
+          time: t,
+          newSymbols: newSymbols,
+          maxSymbols: maxSymbols,
+        );
 
-      if (token != blank) {
-        lastToken = token;
-        // Adopt the proposed state; release the superseded one.
-        hidden.dispose();
-        cell.dispose();
-        hidden = hNew;
-        cell = cNew;
-        currentToken.dispose();
-        currentToken = MlxArray.fromInt32(
-            Int32List.fromList(<int>[lastToken]), <int>[1, 1]);
+        if (token != blank) {
+          generatedTokens++;
+          lastToken = token;
+          // Adopt the proposed state; release the superseded one.
+          hidden.dispose();
+          cell.dispose();
+          hidden = hNew;
+          cell = cNew;
+          currentToken.dispose();
+          currentToken = MlxArray.fromInt32(
+            Int32List.fromList(<int>[lastToken]),
+            <int>[1, 1],
+          );
 
-        if (!ParakeetTokenizer.isSpecialToken(token, vocabulary)) {
-          hypothesis.add(NemoAlignedToken(
-            id: token,
-            text: ParakeetTokenizer.decode(<int>[token], vocabulary),
-            start: _frameTimeSeconds(t),
-            duration: _frameTimeSeconds(step.jump),
-          ));
+          if (!ParakeetTokenizer.isSpecialToken(token, vocabulary)) {
+            hypothesis.add(
+              NemoAlignedToken(
+                id: token,
+                text: ParakeetTokenizer.decode(<int>[token], vocabulary),
+                start: _frameTimeSeconds(t),
+                duration: _frameTimeSeconds(step.jump),
+              ),
+            );
+          }
+        } else {
+          // Blank: the proposed state is discarded; keep the prior state.
+          hNew.dispose();
+          cNew.dispose();
         }
-      } else {
-        // Blank: the proposed state is discarded; keep the prior state.
-        hNew.dispose();
-        cNew.dispose();
+
+        t = step.nextTime;
+        newSymbols = step.nextNewSymbols;
       }
-
-      t = step.nextTime;
-      newSymbols = step.nextNewSymbols;
+      return hypothesis;
+    } finally {
+      hidden.dispose();
+      cell.dispose();
+      currentToken.dispose();
     }
+  }
 
-    hidden.dispose();
-    cell.dispose();
-    currentToken.dispose();
-    return hypothesis;
+  void _ensureOpen() {
+    if (_closed) {
+      throw StateError('ParakeetTdtModel is closed.');
+    }
   }
 
   /// Seconds at encoder-frame index [frameIndex]:

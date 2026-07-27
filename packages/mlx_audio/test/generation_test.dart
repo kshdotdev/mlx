@@ -2,6 +2,32 @@ import 'package:mlx_audio/mlx_audio.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('GenerationCancellationController', () {
+    test(
+      'cancellation is observable, idempotent, and throws a typed error',
+      () async {
+        final controller = GenerationCancellationController();
+        expect(controller.token.isCancelled, isFalse);
+
+        controller.cancel(const GenerationCancellation(reason: 'barge_in'));
+        controller.cancel();
+
+        expect(controller.token.isCancelled, isTrue);
+        expect((await controller.token.whenCancelled).reason, 'barge_in');
+        expect(
+          controller.token.throwIfCancelled,
+          throwsA(
+            isA<GenerationCancelledException>().having(
+              (error) => error.cancellation.reason,
+              'reason',
+              'barge_in',
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   group('SttGenerateParameters', () {
     test('defaults mirror STTGenerateParameters.swift', () {
       const p = SttGenerateParameters();
