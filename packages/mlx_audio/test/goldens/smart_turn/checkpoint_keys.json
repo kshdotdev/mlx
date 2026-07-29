@@ -1,0 +1,516 @@
+{
+  "note": "Raw checkpoint keys + shapes, read straight from the safetensors header of the pinned file. Drives the offline registry gate in smart_turn_model_test.dart.",
+  "revision": "74af1538ebace37b0fcc667a6a8a3d902d73eee0",
+  "sha256": "12d072e170f17145340ffcc4318530249faca9704748d16130a325ddb7ac2cd6",
+  "source": "mlx-community/smart-turn-v3 model.safetensors header",
+  "tensors": {
+    "encoder.layers.0.fc1.weight": {
+      "dtype": "F32",
+      "shape": [
+        1536,
+        384
+      ]
+    },
+    "encoder.layers.0.fc2.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        1536
+      ]
+    },
+    "encoder.layers.0.self_attn.k_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.0.self_attn.out_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.0.self_attn.q_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.0.self_attn.v_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.1.fc1.weight": {
+      "dtype": "F32",
+      "shape": [
+        1536,
+        384
+      ]
+    },
+    "encoder.layers.1.fc2.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        1536
+      ]
+    },
+    "encoder.layers.1.self_attn.k_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.1.self_attn.out_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.1.self_attn.q_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.1.self_attn.v_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.2.fc1.weight": {
+      "dtype": "F32",
+      "shape": [
+        1536,
+        384
+      ]
+    },
+    "encoder.layers.2.fc2.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        1536
+      ]
+    },
+    "encoder.layers.2.self_attn.k_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.2.self_attn.out_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.2.self_attn.q_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.2.self_attn.v_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.3.fc1.weight": {
+      "dtype": "F32",
+      "shape": [
+        1536,
+        384
+      ]
+    },
+    "encoder.layers.3.fc2.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        1536
+      ]
+    },
+    "encoder.layers.3.self_attn.k_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.3.self_attn.out_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.3.self_attn.q_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "encoder.layers.3.self_attn.v_proj.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384
+      ]
+    },
+    "inner.classifier.0.bias": {
+      "dtype": "F32",
+      "shape": [
+        256
+      ]
+    },
+    "inner.classifier.0.weight": {
+      "dtype": "F32",
+      "shape": [
+        256,
+        384
+      ]
+    },
+    "inner.classifier.1.bias": {
+      "dtype": "F32",
+      "shape": [
+        256
+      ]
+    },
+    "inner.classifier.1.weight": {
+      "dtype": "F32",
+      "shape": [
+        256
+      ]
+    },
+    "inner.classifier.4.bias": {
+      "dtype": "F32",
+      "shape": [
+        64
+      ]
+    },
+    "inner.classifier.4.weight": {
+      "dtype": "F32",
+      "shape": [
+        64,
+        256
+      ]
+    },
+    "inner.classifier.6.bias": {
+      "dtype": "F32",
+      "shape": [
+        1
+      ]
+    },
+    "inner.classifier.6.weight": {
+      "dtype": "F32",
+      "shape": [
+        1,
+        64
+      ]
+    },
+    "inner.encoder.conv1.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.conv1.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        80,
+        3
+      ]
+    },
+    "inner.encoder.conv2.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.conv2.weight": {
+      "dtype": "F32",
+      "shape": [
+        384,
+        384,
+        3
+      ]
+    },
+    "inner.encoder.embed_positions.weight": {
+      "dtype": "F32",
+      "shape": [
+        400,
+        384
+      ]
+    },
+    "inner.encoder.layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.fc1.bias": {
+      "dtype": "F32",
+      "shape": [
+        1536
+      ]
+    },
+    "inner.encoder.layers.0.fc2.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.final_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.final_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.self_attn.out_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.self_attn.q_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.self_attn.v_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.self_attn_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.0.self_attn_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.fc1.bias": {
+      "dtype": "F32",
+      "shape": [
+        1536
+      ]
+    },
+    "inner.encoder.layers.1.fc2.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.final_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.final_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.self_attn.out_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.self_attn.q_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.self_attn.v_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.self_attn_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.1.self_attn_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.fc1.bias": {
+      "dtype": "F32",
+      "shape": [
+        1536
+      ]
+    },
+    "inner.encoder.layers.2.fc2.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.final_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.final_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.self_attn.out_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.self_attn.q_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.self_attn.v_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.self_attn_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.2.self_attn_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.fc1.bias": {
+      "dtype": "F32",
+      "shape": [
+        1536
+      ]
+    },
+    "inner.encoder.layers.3.fc2.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.final_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.final_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.self_attn.out_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.self_attn.q_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.self_attn.v_proj.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.self_attn_layer_norm.bias": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.encoder.layers.3.self_attn_layer_norm.weight": {
+      "dtype": "F32",
+      "shape": [
+        384
+      ]
+    },
+    "inner.pool_attention.0.bias": {
+      "dtype": "F32",
+      "shape": [
+        256
+      ]
+    },
+    "inner.pool_attention.2.bias": {
+      "dtype": "F32",
+      "shape": [
+        1
+      ]
+    },
+    "pool_attention.0.weight": {
+      "dtype": "F32",
+      "shape": [
+        256,
+        384
+      ]
+    },
+    "pool_attention.2.weight": {
+      "dtype": "F32",
+      "shape": [
+        1,
+        256
+      ]
+    }
+  }
+}

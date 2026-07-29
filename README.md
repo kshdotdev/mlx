@@ -7,7 +7,7 @@ pub.dev:
 
 | Package | Path | What it is |
 | --- | --- | --- |
-| [`mlx`](packages/mlx) | `packages/mlx` | Dart bindings for Apple's MLX array framework: tensors, ops, FFT, quantization, safetensors I/O, and an MLXNN-style neural-network layer (`Module`, layers, KV-cache). |
+| [`mlx`](packages/mlx) | `packages/mlx` | Dart bindings for Apple's MLX array framework: tensors, ops, FFT, quantization, safetensors loading, and an MLXNN-style neural-network layer (`Module`, layers, KV-cache). |
 | [`mlx_audio`](packages/mlx_audio) | `packages/mlx_audio` | On-device speech models built on `mlx`: Parakeet-TDT and Whisper STT, PocketTTS TTS, plus `transcribe`/`say` CLIs. |
 
 `mlx_audio` depends on `mlx`. The rest of this README covers the audio stack; see
@@ -68,6 +68,11 @@ text-to-speech, end-to-end.**
   python oracle sample-for-sample under a fixed seed, and the closing end-to-end
   signal is a **round-trip**: PocketTTS synthesis → our own Parakeet ASR
   transcribes it back word-perfect (see `test/e2e_tts_test.dart`).
+
+- **Smart Turn v3.2** loads the pinned `mlx-community/smart-turn-v3` endpoint
+  classifier and scores an 8 s window for turn completion. It matches the fp32
+  ONNX reference to four decimals and the ectos Swift port to `|Δp| ≤ 0.0038`
+  (see [Turn detection](#turn-detection-smart-turn-v32)).
 
 The STT models match the Swift reference CLI transcript on the 16 kHz fixtures
 and stay within a 2% word error rate on resampled audio (see the `e2e` suites).
@@ -135,8 +140,11 @@ dart run mlx_audio:say --text "Hello from the Dart port." \
 ```
 
 Voices (predefined): `alba` (default), `azelma`, `cosette`, `eponine`,
-`fantine`, `javert`, `jean`, `marius`. `--verbose` prints load/generate ms,
-frame count, RTFx, and peak memory.
+`fantine`, `javert`, `jean`, `marius`. That list documents the upstream
+`mlx-community/pocket-tts` convention, not a closed enum: `--voice NAME` loads
+`<model>/embeddings/NAME.safetensors`, so a name the checkpoint does not ship
+fails at generate time with `StateError: Missing audio prompt for voice: NAME`.
+`--verbose` prints load/generate ms, frame count, RTFx, and peak memory.
 
 **`--seed` is a port extension.** The Swift/python CLIs have no seed flag; MLX's
 RNG draws are bit-identical across bindings of the same core version, so passing
@@ -162,10 +170,67 @@ failing deep in the load). Quantized loading is implemented for the STT families
 (Whisper, Parakeet) — see the support matrix above; extending it to PocketTTS is
 out of scope for now.
 
+### Turn detection (Smart Turn v3.2)
+
+`SmartTurn.load()` loads the **pinned** `mlx-community/smart-turn-v3` endpoint
+classifier — a Whisper-style encoder (mel 80 → conv frontend → 4 layers, 6
+heads, `d_model` 384) with an attention-pooled sigmoid head — and answers "did
+the speaker finish their turn?" for one ≤ 8 s window of 16 kHz mono audio.
+
+```dart
+import 'package:mlx_audio/mlx_audio.dart';
+
+// Pinned by revision + per-file SHA-256 (see `kSmartTurnWeights`); caps MLX's
+// buffer cache at 64 MB and warms the Metal kernels on 1 s of silence.
+final turn = await SmartTurn.load();
+final window = await loadAudioMono16k('pause.wav');
+final result = turn.predictEndpoint(window);
+print('${result.probability} complete=${result.isComplete}');
+```
+
+Unlike `STT.loadModel` there is no repo argument: the revision and the file
+hashes in `kSmartTurnWeights` are the contract. Windows longer than 8 s keep
+their **tail** and shorter ones are **left-padded** — the decision is about how
+the audio ended.
+
+#### Replay harness and the parity gate
+
+```sh
+cd packages/mlx_audio
+# N 8 s windows -> win_NN.f32 + dart_probs.json (schema-identical to the Swift's)
+dart run mlx_audio:turn_replay parity path/to/audio.wav --out /tmp/st --count 8
+dart run mlx_audio:turn_replay bench path/to/audio.wav --runs 100
+dart run mlx_audio:turn_replay score path/to/audio.wav --hop 1.0
+```
+
+Two independent references gate the port, both at ectos's
+`max |Δp| < 0.02` criterion:
+
+1. **The fp32 ONNX reference** (pipecat's `smart-turn-v3.2-gpu.onnx`, the model
+   the MLX weights were converted from). Needs `numpy` + `onnxruntime` in a
+   scratch venv — `onnxruntime >= 1.17` for the checkpoint's IR version 10:
+
+   ```sh
+   python3 -m venv /tmp/ortvenv && /tmp/ortvenv/bin/pip install numpy onnxruntime
+   /tmp/ortvenv/bin/python tools/smart-turn-parity.py /tmp/st
+   # …and the same script re-checks a Swift run: --probs swift_probs.json
+   ```
+
+   Measured on both corpus fixtures: **max |Δp| = 0.0000** (the Swift oracle
+   itself sits at 0.0011 — this port follows the numpy preprocessing the ONNX
+   graph is actually fed; see `smart_turn_dsp.dart`).
+
+2. **The ectos Swift harness**, committed offline as goldens under
+   `packages/mlx_audio/test/goldens/smart_turn/parity/` and asserted by
+   `test/smart_turn_parity_test.dart` (tag `weights`) — including a byte-for-byte
+   check that both harnesses cut identical windows. Measured **max |Δp| =
+   0.0038**.
+
 ## Tests
 
 ```sh
 make test        # both packages, network-free
 make test-e2e    # L4 transcript parity vs the Swift oracle (loads the checkpoint)
+make test-weights # real-checkpoint suites, incl. the Smart Turn parity gate
 make analyze
 ```

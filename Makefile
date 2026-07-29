@@ -1,4 +1,4 @@
-.PHONY: setup test test-e2e analyze
+.PHONY: setup test test-e2e test-weights analyze
 
 setup:
 	bash tools/build_mlx_c.sh
@@ -15,6 +15,13 @@ test:
 # and the TTS→ASR round-trip (test/e2e_tts_test.dart).
 test-e2e:
 	cd packages/mlx_audio && dart test -t e2e --run-skipped
+
+# Real-checkpoint suites (opt-in; downloads the model safetensors). Tag-based,
+# so it covers every @Tags(['weights']) file: the Parakeet, Whisper and
+# PocketTTS load/generate tests. packages/mlx has no tagged tests, so this only
+# fans out to packages/mlx_audio.
+test-weights:
+	cd packages/mlx_audio && dart test -t weights --run-skipped
 
 analyze:
 	dart analyze

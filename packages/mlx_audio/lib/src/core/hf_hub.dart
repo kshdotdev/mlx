@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 
 /// The default Hugging Face host. Overridable per call for testing.
@@ -54,6 +55,75 @@ class HubException implements Exception {
   String toString() => 'HubException: $message';
 }
 
+/// Raised when a downloaded pinned file does not hash to its pinned [expected]
+/// digest. Typed separately from [HubException] because it means something very
+/// different: the bytes on the hub no longer match the compiled-in pin (repo
+/// force-push, CDN corruption, or a tampered mirror), not a transport failure.
+///
+/// The offending temp file is deleted before this is thrown — nothing is left
+/// behind under the final name.
+class HubIntegrityException extends HubException {
+  HubIntegrityException({
+    required this.file,
+    required this.expected,
+    required this.actual,
+  }) : super(
+          'Pinned file "$file" hash mismatch: expected $expected, got $actual.',
+        );
+
+  /// The repo-relative path of the file that failed verification.
+  final String file;
+
+  /// The pinned lowercase-hex SHA-256 digest.
+  final String expected;
+
+  /// The lowercase-hex SHA-256 digest of the bytes actually downloaded.
+  final String actual;
+}
+
+/// One file of a pinned repo revision.
+///
+/// Dart port of `SmartTurnWeights.PinnedFile` (SmartTurnWeights.swift:12-16).
+/// [fileName] is the repo-relative path (as it appears in the tree listing),
+/// [sha256] the expected lowercase-hex digest, [byteCount] the exact size.
+class PinnedFile {
+  const PinnedFile({
+    required this.fileName,
+    required this.sha256,
+    required this.byteCount,
+  });
+
+  /// Repo-relative path, e.g. `model.safetensors`.
+  final String fileName;
+
+  /// Expected lowercase-hex SHA-256 of the file's bytes.
+  final String sha256;
+
+  /// Expected exact size in bytes; doubles as the warm-cache fast path.
+  final int byteCount;
+}
+
+/// A repo pinned to an exact [revision], with a per-file hash manifest.
+///
+/// The pin is the contract: bumping a model means editing these constants and
+/// re-validating (ectos `docs/upgrades.md` axis P), never floating `main`.
+class PinnedRepo {
+  const PinnedRepo({
+    required this.repoId,
+    required this.revision,
+    required this.files,
+  });
+
+  /// The Hugging Face repo id, e.g. `mlx-community/smart-turn-v3`.
+  final String repoId;
+
+  /// The full commit SHA of the pinned revision.
+  final String revision;
+
+  /// Every file the pin covers, hashed.
+  final List<PinnedFile> files;
+}
+
 /// One file entry from the repo tree listing.
 class _HubFile {
   const _HubFile(this.path, this.size);
@@ -66,6 +136,18 @@ class _HubFile {
 ///
 /// - [patterns]: glob patterns matched against each file's basename (`*` and
 ///   `?` wildcards). Defaults to weights + configs + text sidecars.
+/// - [revision]: the git revision to resolve — a branch, tag, or (for a real
+///   pin) a full commit SHA. Threaded into both the tree listing and every
+///   download URL. Defaults to `main`, the floating channel.
+/// - [pinned]: an integrity manifest for files that must match compiled-in
+///   hashes (see [PinnedRepo]). Each pinned file is downloaded to a temp,
+///   hashed, and only then renamed into place; a mismatch raises
+///   [HubIntegrityException] and leaves nothing behind. A pinned file already
+///   on disk at its exact [PinnedFile.byteCount] is taken as-is — the cheap
+///   presence check the Swift `SmartTurnWeights.isDownloaded` uses, so a warm
+///   cache never re-hashes 32 MB on launch — and any other size forces a
+///   re-download. Pinned entries the [patterns] do not select are an error,
+///   not a silent skip.
 /// - [hfToken]: bearer token for gated/private repos; falls back to the
 ///   `HF_TOKEN` environment variable.
 /// - [onProgress]: called as each file downloads and completes.
@@ -79,10 +161,13 @@ class _HubFile {
 /// - [host]/[client]: test seams for the fake-server unit tests.
 ///
 /// Returns the snapshot directory. Throws [HubException] on auth (401/403),
-/// missing repo/file (404), or a post-download size mismatch.
+/// missing repo/file (404), or a post-download size mismatch, and
+/// [HubIntegrityException] on a pinned-hash mismatch.
 Future<Directory> resolveOrDownloadModel(
   String repoId, {
   List<String> patterns = const <String>['*.safetensors', '*.json', '*.txt'],
+  String revision = 'main',
+  List<PinnedFile>? pinned,
   String? hfToken,
   void Function(HubProgress)? onProgress,
   Directory? cacheRoot,
@@ -93,23 +178,41 @@ Future<Directory> resolveOrDownloadModel(
   final token = _resolveToken(hfToken);
   final modelDir = destination ?? _snapshotDir(repoId, cacheRoot);
   modelDir.createSync(recursive: true);
+  final pins = <String, PinnedFile>{
+    for (final file in pinned ?? const <PinnedFile>[]) file.fileName: file,
+  };
 
   final ownClient = client == null;
   final httpClient = client ?? _newClient();
   try {
-    final tree = await _listTree(httpClient, host, repoId, token);
+    final tree = await _listTree(httpClient, host, repoId, revision, token);
     final matchers = patterns.map(_globToRegExp).toList();
     final selected = tree
         .where((f) => matchers.any((r) => r.hasMatch(_basename(f.path))))
         .toList();
 
+    // A pin that never gets downloaded verifies nothing, so a pinned file the
+    // listing or the patterns dropped is a hard error rather than a quiet skip.
+    final unmatched = pins.keys
+        .where((name) => !selected.any((f) => f.path == name))
+        .toList();
+    if (unmatched.isNotEmpty) {
+      throw HubException(
+        'Pinned file(s) ${unmatched.join(', ')} are not in the "$repoId" tree '
+        'at revision "$revision" (or were excluded by the patterns $patterns).',
+      );
+    }
+
     var completed = 0;
     for (final file in selected) {
+      final pin = pins[file.path];
       final target = File('${modelDir.path}/${file.path}');
       target.parent.createSync(recursive: true);
 
-      // Skip files already present at the expected size.
-      if (target.existsSync() && target.lengthSync() == file.size) {
+      // Skip files already present at the expected size. For a pinned file the
+      // pinned byte count is the authority, not the listing's.
+      if (target.existsSync() &&
+          target.lengthSync() == (pin?.byteCount ?? file.size)) {
         completed++;
         onProgress?.call(HubProgress(
           file: file.path,
@@ -125,7 +228,9 @@ Future<Directory> resolveOrDownloadModel(
         client: httpClient,
         host: host,
         repoId: repoId,
+        revision: revision,
         file: file,
+        pinned: pin,
         target: target,
         token: token,
         onBytes: (int received) => onProgress?.call(HubProgress(
@@ -210,15 +315,16 @@ Map<String, String> _authHeaders(String? token) =>
         'Authorization': 'Bearer $token',
       };
 
-/// Lists a repo's files, following `Link: rel="next"` pagination.
+/// Lists a repo's files at [revision], following `Link: rel="next"` pagination.
 Future<List<_HubFile>> _listTree(
   http.Client client,
   String host,
   String repoId,
+  String revision,
   String? token,
 ) async {
   final files = <_HubFile>[];
-  var url = '$host/api/models/$repoId/tree/main?recursive=true';
+  var url = '$host/api/models/$repoId/tree/$revision?recursive=true';
   var guard = 0;
   while (true) {
     if (guard++ > 10000) break;
@@ -259,12 +365,17 @@ String? _nextLink(String? linkHeader) {
 }
 
 /// Streams one file to disk with `.incomplete` temp + atomic rename, resuming
-/// via `Range` if a temp already exists.
+/// via `Range` if a temp already exists. When [pinned] is set the temp is
+/// hashed before the rename, so a file only ever exists under its final name
+/// once its bytes have been verified (temp → hash → rename, as in the Swift
+/// `SmartTurnWeights.download`).
 Future<void> _downloadFile({
   required http.Client client,
   required String host,
   required String repoId,
+  required String revision,
   required _HubFile file,
+  required PinnedFile? pinned,
   required File target,
   required String? token,
   required void Function(int received) onBytes,
@@ -272,7 +383,7 @@ Future<void> _downloadFile({
   final temp = File('${target.path}.incomplete');
   final existing = temp.existsSync() ? temp.lengthSync() : 0;
 
-  final url = '$host/$repoId/resolve/main/${_encodePath(file.path)}';
+  final url = '$host/$repoId/resolve/$revision/${_encodePath(file.path)}';
   final resp = await _sendFollowingRedirects(
     client: client,
     uri: Uri.parse(url),
@@ -300,15 +411,48 @@ Future<void> _downloadFile({
   }
 
   final actual = temp.lengthSync();
-  if (file.size > 0 && actual != file.size) {
+  final expectedSize = pinned?.byteCount ?? file.size;
+  if (expectedSize > 0 && actual != expectedSize) {
+    // A wrong-sized pin can never be resumed into a correct file, so drop the
+    // temp; an unpinned short read stays resumable.
+    if (pinned != null) temp.deleteSync();
     throw HubException(
-      'Downloaded "${file.path}" is $actual bytes but the listing reported '
-      '${file.size}; the download is incomplete or corrupt.',
+      'Downloaded "${file.path}" is $actual bytes but the '
+      '${pinned != null ? 'pin' : 'listing'} reported $expectedSize; the '
+      'download is incomplete or corrupt.',
     );
+  }
+
+  if (pinned != null) {
+    final digest = await _sha256Hex(temp);
+    if (digest != pinned.sha256) {
+      temp.deleteSync();
+      throw HubIntegrityException(
+        file: file.path,
+        expected: pinned.sha256,
+        actual: digest,
+      );
+    }
   }
 
   if (target.existsSync()) target.deleteSync();
   temp.renameSync(target.path);
+}
+
+/// The lowercase-hex SHA-256 of [file], streamed so a multi-GB checkpoint never
+/// lands in memory (the Swift reads 4 MiB at a time for the same reason).
+Future<String> _sha256Hex(File file) async {
+  crypto.Digest? digest;
+  final sink = crypto.sha256.startChunkedConversion(
+    ChunkedConversionSink<crypto.Digest>.withCallback(
+      (List<crypto.Digest> digests) => digest = digests.single,
+    ),
+  );
+  await for (final chunk in file.openRead()) {
+    sink.add(chunk);
+  }
+  sink.close();
+  return digest!.toString();
 }
 
 String _encodePath(String path) =>

@@ -1,0 +1,61 @@
+{
+  "revision" : "74af1538ebace37b0fcc667a6a8a3d902d73eee0",
+  "windows" : [
+    {
+      "file" : "win_00.f32",
+      "latencyMs" : 1847.503125,
+      "offsetSeconds" : 0,
+      "probability" : 0.0054806857369840145,
+      "sampleCount" : 30953
+    },
+    {
+      "file" : "win_01.f32",
+      "latencyMs" : 27.791709000000001,
+      "offsetSeconds" : 0,
+      "probability" : 0.98651111125946045,
+      "sampleCount" : 61906
+    },
+    {
+      "file" : "win_02.f32",
+      "latencyMs" : 27.234833999999999,
+      "offsetSeconds" : 0,
+      "probability" : 0.008464515209197998,
+      "sampleCount" : 92859
+    },
+    {
+      "file" : "win_03.f32",
+      "latencyMs" : 27.627124999999999,
+      "offsetSeconds" : 0,
+      "probability" : 0.96737754344940186,
+      "sampleCount" : 123812
+    },
+    {
+      "file" : "win_04.f32",
+      "latencyMs" : 27.938292000000001,
+      "offsetSeconds" : 1.6728125,
+      "probability" : 0.30301380157470703,
+      "sampleCount" : 128000
+    },
+    {
+      "file" : "win_05.f32",
+      "latencyMs" : 27.612375,
+      "offsetSeconds" : 3.6073750000000002,
+      "probability" : 0.014448197558522224,
+      "sampleCount" : 128000
+    },
+    {
+      "file" : "win_06.f32",
+      "latencyMs" : 27.791916000000001,
+      "offsetSeconds" : 5.5419375000000004,
+      "probability" : 0.0070985215716063976,
+      "sampleCount" : 128000
+    },
+    {
+      "file" : "win_07.f32",
+      "latencyMs" : 27.322666000000002,
+      "offsetSeconds" : 7.4764999999999997,
+      "probability" : 0.86234176158905029,
+      "sampleCount" : 128000
+    }
+  ]
+}
