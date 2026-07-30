@@ -1,0 +1,27 @@
+{
+  "generator": "tools/oracle/gen_smart_turn_goldens.py",
+  "input_convention": "synthetic float32; noise = lowbias32(sample_index + seed)",
+  "notes": "See module docstring for oracle-vs-Swift discrepancies.",
+  "oracle": "ectos scripts/smart-turn-parity.py log_mel_features/mel_filterbank (lines 45-106) \u2014 pipecat _whisper_features.py equivalent",
+  "processor_config": {
+    "dynamicRangeDb": 8.0,
+    "fMax": 8000.0,
+    "fMin": 0.0,
+    "hopLength": 160,
+    "maxAudioSeconds": 8,
+    "melNorm": "slaney",
+    "melScale": "slaney",
+    "nFft": 400,
+    "nMels": 80,
+    "normalizeAudio": true,
+    "padMode": "reflect",
+    "powerFloor": 1e-10,
+    "samplingRate": 16000,
+    "targetFrames": 800,
+    "window": "hann_periodic_400"
+  },
+  "versions": {
+    "mlx": "0.31.1",
+    "numpy": "2.5.1"
+  }
+}

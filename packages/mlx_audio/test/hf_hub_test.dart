@@ -2,14 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:mlx_audio/mlx_audio.dart';
 import 'package:test/test.dart';
 
 /// A minimal fake of the Hugging Face hub for hf_hub.dart unit tests.
 ///
-/// Serves the two endpoints the downloader uses:
-///   * `GET /api/models/<repo>/tree/main` — a JSON file tree.
-///   * `GET /<repo>/resolve/main/<path>`  — file bytes (with `Range` support).
+/// Serves the two endpoints the downloader uses, at any revision:
+///   * `GET /api/models/<repo>/tree/<rev>` — a JSON file tree.
+///   * `GET /<repo>/resolve/<rev>/<path>`  — file bytes (with `Range` support).
 ///
 /// No real network is involved: the server binds to `127.0.0.1:0`.
 class _FakeHub {
@@ -31,6 +32,12 @@ class _FakeHub {
   /// Per-resolve-path request counter (asserts resume issues one extra request).
   final Map<String, int> resolveHits = <String, int>{};
 
+  /// Revisions seen on the tree endpoint, in request order.
+  final List<String> treeRevisions = <String>[];
+
+  /// Revision seen on the resolve endpoint, per repo-relative path.
+  final Map<String, String> resolveRevisions = <String, String>{};
+
   Future<void> start() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     _server!.listen(_handle);
@@ -46,7 +53,9 @@ class _FakeHub {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (path.contains('/tree/main')) {
+    final tree = RegExp(r'/tree/([^/]+)$').firstMatch(path);
+    if (tree != null) {
+      treeRevisions.add(tree.group(1)!);
       if (notFound) {
         req.response.statusCode = HttpStatus.notFound;
         await req.response.close();
@@ -57,7 +66,7 @@ class _FakeHub {
         await req.response.close();
         return;
       }
-      final tree = <Map<String, Object?>>[
+      final listing = <Map<String, Object?>>[
         for (final e in files.entries)
           <String, Object?>{
             'type': 'file',
@@ -69,15 +78,15 @@ class _FakeHub {
       req.response
         ..statusCode = HttpStatus.ok
         ..headers.contentType = ContentType.json
-        ..write(jsonEncode(tree));
+        ..write(jsonEncode(listing));
       await req.response.close();
       return;
     }
 
-    final marker = '/resolve/main/';
-    final idx = path.indexOf(marker);
-    if (idx >= 0) {
-      final rel = Uri.decodeComponent(path.substring(idx + marker.length));
+    final resolve = RegExp(r'/resolve/([^/]+)/(.+)$').firstMatch(path);
+    if (resolve != null) {
+      final rel = Uri.decodeComponent(resolve.group(2)!);
+      resolveRevisions[rel] = resolve.group(1)!;
       if (!_authorized(req)) {
         req.response.statusCode = HttpStatus.unauthorized;
         await req.response.close();
@@ -118,6 +127,9 @@ class _FakeHub {
 }
 
 Uint8List _bytes(String s) => Uint8List.fromList(utf8.encode(s));
+
+/// The lowercase-hex SHA-256 a pin has to carry for [bytes].
+String _sha256(Uint8List bytes) => crypto.sha256.convert(bytes).toString();
 
 void main() {
   late Directory tmp;
@@ -282,6 +294,209 @@ void main() {
         (HubException e) => e.message,
         'message',
         contains('not found'),
+      )),
+    );
+  });
+
+  test('the default revision is main', () async {
+    final hub = _FakeHub(<String, Uint8List>{'config.json': _bytes('{}')});
+    await hub.start();
+    addTearDown(hub.stop);
+
+    await resolveOrDownloadModel(
+      'acme/floating',
+      patterns: const <String>['*.json'],
+      cacheRoot: tmp,
+      host: hub.host,
+    );
+
+    expect(hub.treeRevisions, <String>['main']);
+    expect(hub.resolveRevisions['config.json'], 'main');
+  });
+
+  test('an explicit revision reaches both the tree and the resolve URL',
+      () async {
+    const revision = '74af1538ebace37b0fcc667a6a8a3d902d73eee0';
+    final hub = _FakeHub(<String, Uint8List>{
+      'config.json': _bytes('{}'),
+      'model.safetensors': _bytes('W' * 16),
+    });
+    await hub.start();
+    addTearDown(hub.stop);
+
+    await resolveOrDownloadModel(
+      'acme/pinned',
+      revision: revision,
+      cacheRoot: tmp,
+      host: hub.host,
+    );
+
+    expect(hub.treeRevisions, <String>[revision]);
+    expect(hub.resolveRevisions['config.json'], revision);
+    expect(hub.resolveRevisions['model.safetensors'], revision);
+  });
+
+  test('a pinned repo round-trips when every hash matches', () async {
+    final config = _bytes('{"model_type":"smart_turn_v3"}');
+    final weights = _bytes('WEIGHTS' * 64);
+    final hub = _FakeHub(<String, Uint8List>{
+      'config.json': config,
+      'model.safetensors': weights,
+    });
+    await hub.start();
+    addTearDown(hub.stop);
+
+    final dir = await resolveOrDownloadModel(
+      'acme/pinned',
+      revision: 'abc123',
+      pinned: <PinnedFile>[
+        PinnedFile(
+          fileName: 'config.json',
+          sha256: _sha256(config),
+          byteCount: config.length,
+        ),
+        PinnedFile(
+          fileName: 'model.safetensors',
+          sha256: _sha256(weights),
+          byteCount: weights.length,
+        ),
+      ],
+      cacheRoot: tmp,
+      host: hub.host,
+    );
+
+    expect(File('${dir.path}/config.json').readAsBytesSync(), config);
+    expect(File('${dir.path}/model.safetensors').readAsBytesSync(), weights);
+    // Every temp was renamed away.
+    expect(File('${dir.path}/model.safetensors.incomplete').existsSync(),
+        isFalse);
+  });
+
+  test('a sha256 mismatch raises HubIntegrityException and leaves no file',
+      () async {
+    final weights = _bytes('WEIGHTS' * 64);
+    final wrong = '0' * 64;
+    final hub = _FakeHub(<String, Uint8List>{'model.safetensors': weights});
+    await hub.start();
+    addTearDown(hub.stop);
+
+    await expectLater(
+      resolveOrDownloadModel(
+        'acme/tampered',
+        patterns: const <String>['*.safetensors'],
+        pinned: <PinnedFile>[
+          PinnedFile(
+            fileName: 'model.safetensors',
+            sha256: wrong,
+            byteCount: weights.length,
+          ),
+        ],
+        cacheRoot: tmp,
+        host: hub.host,
+      ),
+      throwsA(isA<HubIntegrityException>()
+          .having((HubIntegrityException e) => e.file, 'file',
+              'model.safetensors')
+          .having((HubIntegrityException e) => e.expected, 'expected', wrong)
+          .having((HubIntegrityException e) => e.actual, 'actual',
+              _sha256(weights))),
+    );
+
+    // Atomic: neither the final name nor the temp survives a failed verify, so
+    // a retry starts clean instead of resuming a poisoned temp.
+    final modelDir = Directory('${tmp.path}/models/acme--tampered');
+    expect(File('${modelDir.path}/model.safetensors').existsSync(), isFalse);
+    expect(File('${modelDir.path}/model.safetensors.incomplete').existsSync(),
+        isFalse);
+  });
+
+  test('a pinned byte-count match skips the download', () async {
+    final weights = _bytes('W' * 64);
+    final hub = _FakeHub(<String, Uint8List>{'model.safetensors': weights});
+    await hub.start();
+    addTearDown(hub.stop);
+
+    // Same size, different bytes: the warm-cache path is byte-count only (as in
+    // the Swift `SmartTurnWeights.isDownloaded`), so it must not re-hash — and
+    // must not re-fetch.
+    final modelDir = Directory('${tmp.path}/models/acme--warm')
+      ..createSync(recursive: true);
+    File('${modelDir.path}/model.safetensors')
+        .writeAsBytesSync(_bytes('X' * 64));
+
+    await resolveOrDownloadModel(
+      'acme/warm',
+      patterns: const <String>['*.safetensors'],
+      pinned: <PinnedFile>[
+        PinnedFile(
+          fileName: 'model.safetensors',
+          sha256: _sha256(weights),
+          byteCount: weights.length,
+        ),
+      ],
+      cacheRoot: tmp,
+      host: hub.host,
+    );
+
+    expect(hub.resolveHits['model.safetensors'], isNull);
+  });
+
+  test('a pinned byte-count mismatch re-downloads the file', () async {
+    final weights = _bytes('W' * 64);
+    final hub = _FakeHub(<String, Uint8List>{'model.safetensors': weights});
+    await hub.start();
+    addTearDown(hub.stop);
+
+    // A truncated leftover under the final name (kill -9 mid-rename).
+    final modelDir = Directory('${tmp.path}/models/acme--truncated')
+      ..createSync(recursive: true);
+    final target = File('${modelDir.path}/model.safetensors')
+      ..writeAsBytesSync(weights.sublist(0, 10));
+
+    await resolveOrDownloadModel(
+      'acme/truncated',
+      patterns: const <String>['*.safetensors'],
+      pinned: <PinnedFile>[
+        PinnedFile(
+          fileName: 'model.safetensors',
+          sha256: _sha256(weights),
+          byteCount: weights.length,
+        ),
+      ],
+      cacheRoot: tmp,
+      host: hub.host,
+    );
+
+    expect(hub.resolveHits['model.safetensors'], 1);
+    expect(target.readAsBytesSync(), weights);
+  });
+
+  test('a pin the patterns exclude is an error, not a silent skip', () async {
+    final hub = _FakeHub(<String, Uint8List>{
+      'config.json': _bytes('{}'),
+      'model.safetensors': _bytes('W'),
+    });
+    await hub.start();
+    addTearDown(hub.stop);
+
+    await expectLater(
+      resolveOrDownloadModel(
+        'acme/partial',
+        patterns: const <String>['*.json'],
+        pinned: <PinnedFile>[
+          const PinnedFile(
+            fileName: 'model.safetensors',
+            sha256: 'unused',
+            byteCount: 1,
+          ),
+        ],
+        cacheRoot: tmp,
+        host: hub.host,
+      ),
+      throwsA(isA<HubException>().having(
+        (HubException e) => e.message,
+        'message',
+        contains('model.safetensors'),
       )),
     );
   });

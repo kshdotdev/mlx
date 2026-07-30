@@ -1,10 +1,11 @@
 /// Parakeet-TDT model shell: preprocess + encoder + predict/joint networks,
-/// checkpoint loading, and `encode`.
+/// checkpoint loading, `encode`, and the TDT greedy decode.
 ///
 /// Dart port of the `ParakeetModel.swift` loading path (`fromDirectory`,
-/// `remapKey`, `sanitize`, the post-load dtype cast) for the TDT variant only.
-/// The TDT greedy decode loop (`decodeTDTSerial`/`tdtStep`) is Phase 6 and is
-/// deliberately NOT ported here.
+/// `remapKey`, `sanitize`, the post-load dtype cast) for the TDT variant only,
+/// plus the greedy decode loop: [ParakeetTdtModel.decodeTDTSerial] (with
+/// `tdtStep` in nemo_decoding.dart) is what [ParakeetTdtModel.generate] runs
+/// after `encode`.
 ///
 /// `fromDirectory` parses a scrubbed NeMo `config.json`, merges every
 /// `*.safetensors` shard, remaps the raw checkpoint keys to this port's

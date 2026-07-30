@@ -1,0 +1,30 @@
+{
+  "atol": 0.0001,
+  "inputs": [
+    "in_0"
+  ],
+  "op": "smartTurnInputFeatures",
+  "outputs": [
+    "out_0",
+    "out_prepared"
+  ],
+  "params": {
+    "dynamicRangeDb": 8.0,
+    "fMax": 8000.0,
+    "fMin": 0.0,
+    "hopLength": 160,
+    "inputSamples": 128000,
+    "maxAudioSeconds": 8,
+    "melNorm": "slaney",
+    "melScale": "slaney",
+    "nFft": 400,
+    "nMels": 80,
+    "normalizeAudio": true,
+    "padMode": "reflect",
+    "powerFloor": 1e-10,
+    "samplingRate": 16000,
+    "targetFrames": 800,
+    "window": "hann_periodic_400"
+  },
+  "rtol": 0.0
+}

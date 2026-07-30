@@ -48,6 +48,34 @@ int peakMemoryBytes() {
   });
 }
 
+typedef _SetCacheLimitNative = Int Function(Pointer<Size>, Size);
+typedef _SetCacheLimitDart = int Function(Pointer<Size>, int);
+
+_SetCacheLimitDart? _setCacheLimitFn;
+
+/// Caps the pool of cached (unused) buffers MLX keeps around, in bytes, and
+/// returns the PREVIOUS limit. Wraps mlx-c's `mlx_set_cache_limit`
+/// (`size_t* res, size_t limit`; the out-param carries the old value).
+///
+/// Allocations beyond the limit are freed on release instead of being pooled.
+/// A long-lived host process that runs small, bursty inferences (the Swift
+/// `GPU.set(cacheLimit:)` call sites) sets this once at model load so the
+/// cache cannot grow without bound; a throughput-oriented batch job should
+/// leave it alone. `0` disables caching entirely.
+int setCacheLimit(int bytes) {
+  if (bytes < 0) {
+    throw ArgumentError.value(bytes, 'bytes', 'Cache limit must not be negative.');
+  }
+  final fn = _setCacheLimitFn ??= openMlxLibraries().mlxc
+      .lookupFunction<_SetCacheLimitNative, _SetCacheLimitDart>(
+          'mlx_set_cache_limit');
+  return using((Arena arena) {
+    final out = arena<Size>();
+    fn(out, bytes);
+    return out.value;
+  });
+}
+
 typedef _ResetPeakMemoryNative = Int Function();
 typedef _ResetPeakMemoryDart = int Function();
 

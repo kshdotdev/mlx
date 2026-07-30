@@ -34,7 +34,28 @@ export 'src/core/audio_io.dart'
 
 // Hugging Face model management (core/hf_hub.dart).
 export 'src/core/hf_hub.dart'
-    show HubProgress, HubException, resolveOrDownloadModel;
+    show
+        HubProgress,
+        HubException,
+        HubIntegrityException,
+        PinnedFile,
+        PinnedRepo,
+        resolveOrDownloadModel;
+
+// The pinned Smart Turn v3.2 weights manifest (turn/smart_turn_weights.dart).
+export 'src/turn/smart_turn_weights.dart' show kSmartTurnWeights;
+
+// Turn detection: the Smart Turn v3.2 endpoint classifier, its loader, and the
+// config it parses (turn/smart_turn_model.dart, turn/smart_turn_config.dart).
+export 'src/turn/smart_turn_config.dart'
+    show SmartTurnConfig, SmartTurnEncoderConfig, SmartTurnProcessorConfig;
+export 'src/turn/smart_turn_model.dart'
+    show
+        SmartTurn,
+        SmartTurnEndpointOutput,
+        SmartTurnModel,
+        kSmartTurnGpuCacheLimitBytes,
+        kSmartTurnWarmupSeconds;
 
 // Transcript-comparison helpers for parity checks (core/text_metrics.dart).
 export 'src/core/text_metrics.dart' show normalizeTranscript, wordErrorRate;
@@ -52,4 +73,4 @@ export 'src/tts/tts_model.dart'
     show TtsAudioChunk, TtsModel, TtsOutput, TtsGenerateParameters;
 
 /// The package version, mirrored from `pubspec.yaml`.
-const String packageVersion = '0.2.0';
+const String packageVersion = '0.2.1';

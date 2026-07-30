@@ -61,6 +61,25 @@ try {
 }
 ```
 
+## Turn detection
+
+```dart
+// Pinned weights (revision + per-file SHA-256), a 64 MB MLX cache cap, and a
+// silence warmup — all handled by load().
+final turn = await SmartTurn.load();
+try {
+  final window = await loadAudioMono16k('pause.wav'); // <= 8 s, 16 kHz mono
+  final result = turn.predictEndpoint(window);
+  print('p=${result.probability} complete=${result.isComplete}');
+} finally {
+  turn.close();
+}
+```
+
+Longer windows keep their tail and shorter ones are left-padded: the decision is
+about how the audio ended. `dart run mlx_audio:turn_replay` is the
+parity/latency harness (`parity` / `bench` / `score`).
+
 Both model interfaces accept cooperative cancellation and generation-progress
 callbacks. `close()` is deterministic and idempotent. PocketTTS's
 `onAudioChunk` callback receives owned float32 PCM codec frames incrementally;

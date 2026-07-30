@@ -6,10 +6,10 @@ framework on Apple Silicon, via FFI to
 
 Provides the `MlxArray` tensor type with a `DType` system and lazy `eval`; the
 ops surface (elementwise math, `matmul`, reductions, FFT, channels-last
-convolutions, group-wise quantization); keyed random sampling; safetensors I/O;
-and an MLXNN-style neural-network layer (`Module`, linear / conv / embedding /
-norm / RNN layers, KV-cache) whose parameter names match MLX-converted
-checkpoints 1:1.
+convolutions, group-wise quantization); keyed random sampling; safetensors
+loading; and an MLXNN-style neural-network layer (`Module`, linear / conv /
+embedding / norm / RNN layers, KV-cache) whose parameter names match
+MLX-converted checkpoints 1:1.
 
 > **Platform:** macOS on Apple Silicon only.
 

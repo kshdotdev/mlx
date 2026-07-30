@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added `setCacheLimit(bytes)`, wrapping mlx-c's `mlx_set_cache_limit`. It caps
+  the pool of cached (unused) buffers and returns the previous limit, so a
+  long-lived host process running small, bursty inferences can bound MLX's
+  memory the way Swift's `GPU.set(cacheLimit:)` does.
+
 ## 0.1.0 - 2026-07-19
 
 Initial release: Dart FFI bindings to

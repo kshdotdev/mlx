@@ -6,8 +6,9 @@
 /// `parakeet_mlx.audio.get_logmel` — which is what the committed L2 goldens are
 /// generated from.
 ///
-/// ORACLE-vs-Swift note (Phase 5 reconciles against the Swift; here the goldens
-/// follow the oracle so [logMelSpectrogram] intentionally differs from
+/// ORACLE-vs-Swift note (parakeet_audio.dart reconciles against the Swift by
+/// setting the knobs below; here the goldens follow the oracle so
+/// [logMelSpectrogram]'s defaults intentionally differ from
 /// `ParakeetAudio.logMelSpectrogram`):
 ///   * window     : oracle uses a PERIODIC hann (`np.hanning(n+1)[:-1]`); the
 ///                  Swift `hanningWindow` is SYMMETRIC. [logMelSpectrogram] uses
@@ -309,9 +310,9 @@ MlxArray _melWindow(String name, int winLength, {required bool periodic}) {
 /// with a `+1e-5` std floor (default ddof=0, configurable via [ddof]). Returns
 /// shape `[1, T, nMels]`.
 ///
-/// Phase 5's `ParakeetAudio` will call this with the model config values. The
-/// defaults reproduce the oracle; the knobs let Phase 5 express the
-/// `ParakeetAudio.swift` variant by parameters alone (all six documented
+/// parakeet_audio.dart consumes these knobs: `parakeetLogMel` calls this with
+/// the model config values. The defaults reproduce the oracle; the knobs express
+/// the `ParakeetAudio.swift` variant by parameters alone (all six documented
 /// divergences are parameterized): [magnitudeMode] (`absSum` vs `powerSpectrum`),
 /// [windowPeriodic] (periodic vs symmetric window), [centerWindow] (right-pad vs
 /// zero-centered pad to [nFft]), [ddof] (0 vs 1), plus [padMode] and [logGuard].
