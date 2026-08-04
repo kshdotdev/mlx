@@ -119,9 +119,10 @@ mlx_core_ver="$(grep -A2 'ml-explore/mlx.git' "$SRC/CMakeLists.txt" 2>/dev/null 
 {
   echo "mlx_c_tag=$MLXC_TAG"
   [ -n "$mlx_core_ver" ] && echo "mlx_core_version=$mlx_core_ver"
-  if [ -f "$PREFIX/libmlxc.dylib" ]; then
-    echo "libmlxc_sha256=$(shasum -a 256 "$PREFIX/libmlxc.dylib" | awk '{print $1}')"
-  fi
+  echo "libmlxc_sha256=$(shasum -a 256 "$PREFIX/libmlxc.dylib" | awk '{print $1}')"
+  echo "libmlxc_dart_shim_sha256=$(shasum -a 256 "$PREFIX/libmlxc_dart_shim.dylib" | awk '{print $1}')"
+  echo "libmlx_sha256=$(shasum -a 256 "$PREFIX/libmlx.dylib" | awk '{print $1}')"
+  echo "mlx_metallib_sha256=$(shasum -a 256 "$PREFIX/mlx.metallib" | awk '{print $1}')"
 } > "$PREFIX/.mlx_c_version"
 
 # --- 8. Success summary ------------------------------------------------------

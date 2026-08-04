@@ -31,6 +31,12 @@ const _manifest = '.mlx_c_version';
 
 // The four artifacts the loader/validator requires colocated in the cache dir.
 const _requiredArtifacts = [_libmlxc, _shim, _metallib, 'libmlx.dylib'];
+const _artifactChecksumKeys = <String, String>{
+  _libmlxc: 'libmlxc_sha256',
+  _shim: 'libmlxc_dart_shim_sha256',
+  'libmlx.dylib': 'libmlx_sha256',
+  _metallib: 'mlx_metallib_sha256',
+};
 
 void _log(String msg) => stdout.writeln('\x1B[1;34m==>\x1B[0m $msg');
 Never _die(String msg) {
@@ -259,27 +265,39 @@ Future<int> main(List<String> args) async {
 bool _isUpToDate(Directory prefix) {
   final manifest = File('${prefix.path}/$_manifest');
   if (!manifest.existsSync()) return false;
-  final pinned = manifest
-      .readAsLinesSync()
+  final lines = manifest.readAsLinesSync();
+  final pinned = lines
       .where((l) => l.startsWith('mlx_c_tag='))
       .map((l) => l.substring('mlx_c_tag='.length).trim())
       .firstOrNull;
   if (pinned != mlxcTag) return false;
-  return _requiredArtifacts.every((a) => File('${prefix.path}/$a').existsSync());
+  for (final entry in _artifactChecksumKeys.entries) {
+    final artifact = File('${prefix.path}/${entry.key}');
+    if (!artifact.existsSync()) return false;
+    final expected = lines
+        .where((l) => l.startsWith('${entry.value}='))
+        .map((l) => l.substring(entry.value.length + 1).trim())
+        .firstOrNull;
+    if (expected == null || expected != _sha256(artifact)) return false;
+  }
+  return true;
 }
 
 void _writeManifest(Directory prefix, Directory srcDir) {
   final buf = StringBuffer()..writeln('mlx_c_tag=$mlxcTag');
   final core = _mlxCoreVersion(srcDir);
   if (core != null) buf.writeln('mlx_core_version=$core');
-  final libmlxc = File('${prefix.path}/$_libmlxc');
-  if (libmlxc.existsSync()) {
-    final sha =
-        _capture('shasum', ['-a', '256', libmlxc.path]).trim().split(' ').first;
-    buf.writeln('libmlxc_sha256=$sha');
+  for (final entry in _artifactChecksumKeys.entries) {
+    final artifact = File('${prefix.path}/${entry.key}');
+    if (artifact.existsSync()) {
+      buf.writeln('${entry.value}=${_sha256(artifact)}');
+    }
   }
   File('${prefix.path}/$_manifest').writeAsStringSync(buf.toString());
 }
+
+String _sha256(File file) =>
+    _capture('shasum', ['-a', '256', file.path]).trim().split(' ').first;
 
 /// Best-effort read of the MLX core version pinned by mlx-c's CMakeLists.txt.
 String? _mlxCoreVersion(Directory srcDir) {
