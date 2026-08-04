@@ -21,6 +21,21 @@ export 'src/core/exceptions.dart' show MlxException;
 export 'src/core/memory.dart'
     show clearCache, peakMemoryBytes, resetPeakMemory, setCacheLimit;
 export 'src/core/stream.dart' show MlxStream, defaultStream, defaultCpuStream;
+export 'src/ffi/library.dart'
+    show
+        MlxNativeArtifactSelection,
+        MlxNativeArtifactSource,
+        configureMlxNativeArtifacts,
+        resolveMlxNativeArtifacts;
+export 'src/ffi/native_artifacts.dart'
+    show
+        MlxNativeArtifactAuthority,
+        MlxNativeArtifactInspection,
+        MlxNativeArtifactManifest,
+        MlxNativeArtifactMode,
+        inspectMlxNativeArtifactDirectory,
+        mlxNativeArtifactManifestName,
+        mlxNativeRuntimeArtifactNames;
 
 // Fast fused kernels (fast.h).
 export 'src/fast/fast.dart'

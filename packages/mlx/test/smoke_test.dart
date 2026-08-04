@@ -20,7 +20,7 @@ import 'package:test/test.dart';
 
 void main() {
   group('loader', () {
-    test('resolves an artifact dir with mlx.metallib colocated', () {
+    test('resolves a complete native artifact directory', () {
       final paths = resolveMlxPaths();
       expect(paths.dir.existsSync(), isTrue,
           reason: 'resolved artifact dir must exist');
@@ -28,6 +28,8 @@ void main() {
           reason: 'libmlxc.dylib must exist in the artifact dir');
       expect(paths.shim.existsSync(), isTrue,
           reason: 'libmlxc_dart_shim.dylib must exist in the artifact dir');
+      expect(paths.libmlx.existsSync(), isTrue,
+          reason: 'libmlx.dylib must exist in the artifact dir');
       expect(paths.metallib.existsSync(), isTrue,
           reason: 'mlx.metallib must be colocated with the dylibs');
     });

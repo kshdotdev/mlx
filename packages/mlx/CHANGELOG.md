@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added explicit bundle-first and bundle-exclusive native artifact authority.
+  Release hosts can now validate a self-contained runtime bundle with a pinned
+  version and required SHA-256 checksums for all four native artifacts before
+  FFI initialization, then fail closed instead of consulting developer paths.
 - Added `setCacheLimit(bytes)`, wrapping mlx-c's `mlx_set_cache_limit`. It caps
   the pool of cached (unused) buffers and returns the previous limit, so a
   long-lived host process running small, bursty inferences can bound MLX's
