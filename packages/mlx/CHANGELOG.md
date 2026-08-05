@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added reproducible arm64 application-bundle tooling that canonicalizes the
+  native runtime, emits and verifies complete manifests, rejects external or
+  Homebrew dependencies, and supports post-signing team verification without
+  owning the host application's signing identity.
 - Added explicit bundle-first and bundle-exclusive native artifact authority.
   Release hosts can now validate a self-contained runtime bundle with a pinned
   version and required SHA-256 checksums for all four native artifacts before
