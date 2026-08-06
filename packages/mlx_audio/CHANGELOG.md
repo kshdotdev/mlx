@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 - 2026-08-06
+
+- Require `mlx ^0.2.0`: `SmartTurnModel` calls `setCacheLimit`, which
+  first shipped in mlx 0.2.0. The published 0.2.1 declared `^0.1.0` and
+  could resolve an mlx that lacks the symbol.
+- Changelog correction: the Smart Turn v3.2 entries below shipped in
+  0.2.1 (they were mis-filed under Unreleased).
+
+## 0.2.1 - 2026-07-29
 
 - Added **Smart Turn v3.2** turn detection: `SmartTurn.load()` resolves the
   pinned `mlx-community/smart-turn-v3` checkpoint, caps MLX's buffer cache at
@@ -14,8 +22,6 @@
   reference (`tools/smart-turn-parity.py`).
 - Parity: max `|Δp| = 0.0000` vs the fp32 ONNX reference and `0.0038` vs the
   Swift oracle over the committed two-fixture corpus (gate: `< 0.02`).
-
-## 0.2.1 - 2026-07-29
 
 - Added revision pinning to `resolveOrDownloadModel`: the new `revision`
   parameter (default `main`, unchanged behaviour) is threaded into both the tree
