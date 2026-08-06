@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-08-06
 
 - Added explicit bundle-first and bundle-exclusive native artifact authority.
   Release hosts can now validate a self-contained runtime bundle with a pinned
