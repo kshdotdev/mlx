@@ -1,4 +1,4 @@
-.PHONY: setup test test-e2e test-weights analyze
+.PHONY: setup test test-e2e test-weights test-native-bundle-tools analyze
 
 setup:
 	bash tools/build_mlx_c.sh
@@ -22,6 +22,11 @@ test-e2e:
 # fans out to packages/mlx_audio.
 test-weights:
 	cd packages/mlx_audio && dart test -t weights --run-skipped
+
+# Builds tiny arm64 Mach-O/Metal fixtures and proves deterministic packaging,
+# dependency canonicalization, checksum failure, and post-signing verification.
+test-native-bundle-tools:
+	bash tools/test_mlx_native_bundle.sh
 
 analyze:
 	dart analyze

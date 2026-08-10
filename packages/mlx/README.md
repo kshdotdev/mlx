@@ -73,6 +73,37 @@ For signed application bundles, sign the nested dylibs first, then generate the
 four manifest hashes, and sign the outer application last. Signing a Mach-O file
 after hashing it invalidates its manifest entry.
 
+The repository includes a host-neutral release tool for producing that native
+directory from a setup or repository build:
+
+```sh
+# Produces a canonical, unsigned, arm64-only directory atomically.
+tools/mlx_native_bundle.sh package packages/mlx/native/lib build/mlx-native
+
+# Astra/the application host owns Developer ID signing.
+for dylib in build/mlx-native/*.dylib; do
+  codesign --force --options runtime --timestamp \
+    --sign "$APPLICATION_SIGNING_IDENTITY" "$dylib"
+done
+
+# Signing changes Mach-O bytes, so update hashes and then enforce the final
+# signature/team as a release gate before signing the outer .app.
+tools/mlx_native_bundle.sh manifest build/mlx-native
+tools/mlx_native_bundle.sh verify --require-signed \
+  --team-id "$APPLICATION_TEAM_ID" build/mlx-native
+```
+
+`package` normalizes local MLX references to `@loader_path`, removes all
+`LC_RPATH` entries and existing code signatures, rejects non-arm64 Mach-O and
+invalid Metal libraries, and publishes only the four required runtime files
+plus a deterministic `.mlx_c_version` manifest. `verify` rejects undeclared
+files, checksum drift, unresolved `@rpath` references, and dependencies outside
+`/System/Library`, `/usr/lib`, or the colocated runtime set. In particular, an
+application artifact cannot depend on Homebrew or `/usr/local` content.
+
+The tool runs only on an arm64 macOS release builder with the Xcode command-line
+tools. It is not needed on an end user's machine.
+
 ## Usage
 
 ```dart
